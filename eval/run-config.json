@@ -1,1 +1,1 @@
-{"script": "certify", "agents": "certify_agents.yaml", "shards": "2", "budget": "0.30", "provider": "openai", "model": "gpt-6-luna", "note": "development set, 20 agents, 36 cases each"}
+{"script": "tests", "budget": "0", "extra": "tests/test_certify.py tests/test_eval_datasets.py tests/test_eval_scripts.py tests/test_providers.py", "note": "pytest after judge change"}
