@@ -118,6 +118,13 @@ jobs:
             tests)
               uv run pytest -q $EXTRA ;;
           esac
+      - name: In kết quả vào log (tar.gz, base64)
+        if: always()
+        run: |
+          echo "=====RESULTS-BEGIN====="
+          tar czf - -C eval results | base64 -w 0
+          echo
+          echo "=====RESULTS-END====="
       - name: Tên artifact
         id: name
         run: echo "value=results-${SCRIPT}-$(echo "$SHARD" | sed 's,/,of,')" >> "$GITHUB_OUTPUT"
