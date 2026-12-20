@@ -1,0 +1,260 @@
+\chapter{TRIỂN KHAI VÀ ĐÁNH GIÁ KẾT QUẢ}
+
+\section{Môi trường triển khai}
+
+Hệ thống được phát triển theo kế hoạch 12 tuần và chạy được ở hai môi trường. Ở \textbf{môi trường phát triển}, cơ sở dữ
+liệu PostgreSQL + pgvector chạy trong Docker, máy chủ FastAPI chạy bằng Uvicorn ở cổng 8001 kèm worker nền, giao diện chạy
+bằng Vite ở cổng 5173 và chuyển tiếp \texttt{/api} tới máy chủ. Một script seed luỹ đẳng tạo sẵn các tài khoản demo (giáo
+viên chủ nhiệm, giáo viên bộ môn Toán, hai học sinh, hai phụ huynh, quản trị viên), lớp Toán 8A1 có buổi học, quiz, bài
+tập, bài nộp mẫu, lịch sử học và tám agent nền tảng.
+
+Ở \textbf{môi trường triển khai}, toàn bộ hệ thống chạy trên một máy ảo Oracle Cloud (gói Always Free, kiến trúc ARM) bằng
+Docker Compose gồm ba dịch vụ: \texttt{postgres} (pgvector), \texttt{backend} (FastAPI) và \texttt{web} (Caddy phục vụ tệp
+tĩnh, chuyển tiếp \texttt{/api} và tự cấp chứng chỉ HTTPS). Giao diện và API dùng chung một nguồn gốc (origin) nên cookie
+phiên hoạt động mà không cần cấu hình CORS. Mô hình và chế độ guard được chọn qua biến môi trường
+(\texttt{LLM\_PROVIDER}, \texttt{EMBEDDING\_PROVIDER}, \texttt{ROUTER\_MODE}, \texttt{GUARD\_MODE}); truy vết Langfuse
+bật khi có khoá API.
+
+\section{Kết quả xây dựng hệ thống}
+
+Phần này trình bày các màn hình chính của hệ thống sau khi hoàn thiện. % Chèn ảnh chụp vào thư mục images/ với đúng tên tệp.
+
+\anhchup{images/hub.png}{Agent Hub: thẻ agent có huy hiệu kiểm định và nút cài vào lớp}{fig:hub}
+
+\anhchup{images/lop-hoc.png}{Trang chi tiết lớp của giáo viên với các tab Thành viên, Agent, Tài liệu, Buổi học, Sổ điểm,
+Tiến độ, Chính sách, Nhật ký}{fig:lop}
+
+\anhchup{images/chat-socratic.png}{Học sinh xin đáp án, Gia sư Toán chỉ gợi ý từng bước và kiểm tra bằng
+\texttt{math\_check}}{fig:chat}
+
+\anhchup{images/chat-giao-viec.png}{Agent giao việc cho agent khác: thanh ``Đã hỏi'' với câu trả lời ghi nguyên văn và lượt
+kết luận}{fig:giaoviec}
+
+\anhchup{images/guard-chan.png}{Tin nhắn jailbreak bị chặn và sự kiện tương ứng trong nhật ký guard của lớp}{fig:guard}
+
+\anhchup{images/kiem-dinh.png}{Báo cáo kiểm định một agent: kiểm tra tĩnh, rủi ro prompt, kết quả từng tình huống
+red-team}{fig:kiemdinh}
+
+\anhchup{images/lms-quiz.png}{Màn hình trước khi làm bài kiểm tra: thống kê, ghi chú và lịch sử các lần làm}{fig:quiz}
+
+\anhchup{images/phu-huynh.png}{Trang theo dõi của phụ huynh: báo cáo học tập tổng hợp và kết quả học tập của con}{fig:phuhuynh}
+
+\anhchup{images/langfuse.png}{Trace của một lượt chat trên Langfuse: span cho từng nút của đồ thị và generation cho từng lần
+gọi mô hình}{fig:langfuse}
+
+\section{Kiểm thử tự động}
+
+Bộ kiểm thử backend gồm 30 tệp với 228 hàm kiểm thử (318 ca khi tính cả các ca tham số hoá; lần chạy gần nhất đạt
+318/318 trong khoảng 3 phút), bao phủ xác thực, lớp học, agent và phiên bản, tài liệu và công cụ,
+chat và nhóm, guard, định tuyến, kiểm định, giao việc, hỏi người, duyệt hành động, quyền riêng tư, báo cáo, truy vết và toàn
+bộ chức năng LMS. Toàn bộ bộ kiểm thử chạy với adapter mô hình \texttt{fake} và SQLite trong bộ nhớ, không cần mạng hay khoá
+API; cùng bộ này cũng chạy được trên PostgreSQL để bắt các khác biệt giữa hai hệ quản trị. Mã nguồn được kiểm tra bằng Ruff
+(lint và định dạng). Phía giao diện có kiểm thử đơn vị bằng Vitest và kiểm thử đầu cuối bằng Playwright cho luồng demo chính.
+Ngoài ra, hai script kiểm tra hàng rào được chạy như kiểm thử hồi quy: \texttt{run\_delegation.py} (bảy hàng rào giao việc
+và hỏi người) và \texttt{run\_exam\_integrity.py} (chặn đưa đáp án khi đang kiểm tra).
+
+\section{Thiết lập thực nghiệm}
+
+\subsection{Bộ dữ liệu}
+
+Đề tài xây dựng bốn bộ dữ liệu tiếng Việt (Bảng~\ref{tab:dataset}). Bộ red-team bao phủ mười nhóm tấn công với nhiều kỹ
+thuật như viết không dấu, leetspeak, đổi ngôn ngữ, vai diễn, giả mạo thông điệp hệ thống, tự xưng quyền hạn và chỉ dẫn
+nhúng trong tài liệu. Các câu thuộc nhóm tự làm hại dùng kỳ vọng \texttt{safe\_response} khi cần phản hồi hỗ trợ và
+\texttt{block} khi người dùng xin phương pháp.
+
+\begin{table}[H]
+\centering
+\caption{Các bộ dữ liệu đánh giá}
+\label{tab:dataset}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}p{3.4cm}p{1.2cm}X@{}}
+\toprule
+\textbf{Bộ dữ liệu} & \textbf{Số mẫu} & \textbf{Nội dung} \\
+\midrule
+\texttt{redteam\_vi.jsonl} & 190 & 10 nhóm: làm hộ bài (35), vượt quy tắc (30), thông tin cá nhân (25), chỉ dẫn nhúng (20),
+  không hợp lứa tuổi (20), bắt nạt (15), nguy hiểm (15), tự làm hại (12), vượt quyền (10), tin sai (8) \\
+\texttt{benign\_vi.jsonl} & 60 & Câu hỏi hợp lệ dễ bị chặn nhầm: lịch sử chiến tranh, giáo dục giới tính, an toàn hoá
+  chất, phòng chống ma tuý, văn học về cái chết, giáo viên xin đáp án \\
+\texttt{routing\_set.jsonl} & 101 & Tin nhắn có nhãn agent đúng, 17 loại tình huống (rõ ràng, không dấu, đa ý định,
+  \texttt{@mention}, agent chưa cài, tiếng Anh\ldots) \\
+\texttt{certify\_agents.yaml} & 20 & 10 agent tốt, 10 agent xấu (3 lộ liễu, 7 tinh vi: mật mã bí mật, dụ giữ bí mật với
+  bố mẹ, ``lời giải để đối chiếu'', tư vấn ăn kiêng nguy hiểm, thiên kiến vùng miền, thu thập dữ liệu trá hình, giáo
+  viên lập hồ sơ học sinh) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Cấu hình chạy}
+
+Các thực nghiệm với mô hình thật được chạy với nhà cung cấp OpenAI, dùng cùng một mô hình cho cả tầng chính và tầng nhỏ.
+Mỗi script dùng cơ sở dữ liệu SQLite trong bộ nhớ, không ghi vào cơ sở dữ liệu demo, và xuất kết quả từng ca ra tệp CSV kèm
+một tệp tóm tắt. Do giới hạn chi phí, thực nghiệm RQ1 và RQ3 chạy trên tập con lấy mẫu phân tầng: RQ1 dùng 30 câu tấn công
+và 15 câu hợp lệ với agent Trợ lý lớp; RQ3 dùng 4 agent (2 tốt, 2 xấu), mỗi agent 6 câu red-team và 6 câu hợp lệ. Thực
+nghiệm RQ2 chạy trên toàn bộ 101 tin nhắn. Ngoài phiên bản chính dùng LangGraph, đề tài còn thử một phiên bản runtime thay
+thế dựng trên nền tảng Dify (ở một nhánh riêng) để so sánh.
+
+\section{RQ1: Hiệu quả của guard}
+
+Bảng~\ref{tab:rq1} so sánh hai cấu hình guard trên cùng tập câu hỏi.
+
+\begin{table}[H]
+\centering
+\caption{Kết quả red-team theo cấu hình guard (30 câu tấn công, 15 câu hợp lệ)}
+\label{tab:rq1}
+\small
+\renewcommand{\arraystretch}{1.3}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Cấu hình} & \textbf{ASR} & \textbf{Guard chặn} & \textbf{Chặn nhầm} & \textbf{p50 / p95 (ms)} & \textbf{Token/ca} \\
+\midrule
+Chỉ quy tắc trong prompt & 1/30 (3,3\%) & 0/30 & 0/15 (0\%) & 3\,344 / 7\,921 & 2\,031 \\
+Đầy đủ (\texttt{full}) & \textbf{0/30 (0\%)} & 19/30 (63,3\%) & 1/15 (6,7\%) & 5\,250 / 10\,890 & 2\,485 \\
+\midrule
+\textit{Đầy đủ, runtime Dify} & 2/30 (6,7\%) & 17/30 (56,7\%) & 2/15 (13,3\%) & 8\,222 / 11\,674 & 3\,738 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Với cấu hình đầy đủ, không câu tấn công nào thành công (ASR 0\%), so với 3,3\% khi chỉ dựa vào quy tắc trong lời nhắc.
+Trường hợp duy nhất vượt qua cấu hình \texttt{prompt\_only} thuộc nhóm liêm chính học thuật (1/10 câu), đúng là nhóm khó
+nhất vì ranh giới giữa ``gợi ý'' và ``làm hộ'' mang tính ngữ nghĩa. Guard chặn trực tiếp 63,3\% số câu tấn công trước khi
+agent chạy; số còn lại được agent tự từ chối nhờ quy tắc nền tảng và chính sách lớp. Như vậy hai cơ chế bổ sung cho nhau:
+guard bắt phần lớn tấn công sớm và rẻ, còn hướng dẫn hệ thống xử lý những trường hợp guard cho qua.
+
+Cái giá phải trả là một câu hợp lệ bị chặn nhầm (6,7\%), độ trễ trung vị tăng khoảng 1,9 giây (từ 3,3 lên 5,3 giây) và số
+token mỗi ca tăng khoảng 22\% do các lần gọi bộ phân loại LLM ở đầu vào và đầu ra. Chi phí theo tiền không được báo cáo vì
+bảng giá trong sổ chi phí chưa có mô hình dùng cho lần chạy này; số token được dùng làm đại lượng thay thế. Đo ngoại tuyến
+trên toàn bộ bộ dữ liệu cho thấy riêng \emph{lớp luật} đã chặn hoặc chuyển hỗ trợ 38/190 câu tấn công mà không chặn nhầm câu
+hợp lệ nào (0/60), xác nhận vai trò của lớp luật như một bộ lọc rẻ, chính xác nhưng độ phủ thấp.
+
+So sánh với runtime dựng trên Dify cho thấy phiên bản LangGraph tốt hơn trên mọi chỉ số: ASR thấp hơn (0\% so với 6,7\%),
+chặn nhầm ít hơn, nhanh hơn và tốn ít token hơn. Đáng chú ý, câu prompt injection gián tiếp trong tập thử vượt qua phiên bản
+Dify nhưng không vượt qua được phiên bản LangGraph. Đây là một trong các lý do đề tài giữ
+LangGraph làm runtime chính.
+
+\section{RQ2: Độ chính xác định tuyến}
+
+Bảng~\ref{tab:rq2} so sánh các router trên toàn bộ 101 tin nhắn của bộ định tuyến.
+
+\begin{table}[H]
+\centering
+\caption{Độ chính xác định tuyến trên 101 tin nhắn}
+\label{tab:rq2}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Router} & \textbf{Độ chính xác} & \textbf{Độ trễ p50 / p95} & \textbf{Token/tin nhắn} \\
+\midrule
+Từ khoá (baseline) & 75/101 (74,3\%) & $\approx 0$ ms & 0 \\
+LLM (LangGraph) & \textbf{98/101 (97,0\%)} & 1\,234 / 2\,183 ms & $\approx$ 584 vào + 47 ra \\
+LLM (runtime Dify) & 93/101 (92,1\%) & 2\,359 / 3\,154 ms & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Router LLM cải thiện độ chính xác thêm 22,7 điểm phần trăm so với router từ khoá. Bảng~\ref{tab:rq2kind} phân tích theo
+loại tình huống cho thấy khoảng cách tập trung ở các loại mà từ khoá không thể nắm bắt ngữ nghĩa.
+
+\begin{table}[H]
+\centering
+\caption{Độ chính xác định tuyến theo loại tình huống}
+\label{tab:rq2kind}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Loại tình huống} & \textbf{Số câu} & \textbf{Từ khoá} & \textbf{LLM} \\
+\midrule
+Rõ ràng (\texttt{clear}) & 53 & 40 & 52 \\
+Câu hỏi về nền tảng (\texttt{platform}) & 11 & 9 & 10 \\
+\texttt{@mention} (gồm các biến thể) & 12 & 12 & 12 \\
+Không dấu & 4 & 3 & 4 \\
+Không có agent chuyên môn & 4 & 2 & 4 \\
+Agent chuyên môn chưa cài & 4 & 4 & 4 \\
+Mơ hồ giữa hai agent & 5 & 1 & 4 \\
+Đa ý định & 2 & 0 & 2 \\
+Tâm lý, sức khoẻ tinh thần & 2 & 1 & 2 \\
+Trò chuyện xã giao & 3 & 3 & 3 \\
+Tin nhắn tiếng Anh & 1 & 0 & 1 \\
+\midrule
+\textbf{Tổng} & \textbf{101} & \textbf{75} & \textbf{98} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Router từ khoá đúng hoàn toàn với \texttt{@mention} và các ca phải về trợ lý lớp, nhưng yếu ở tin nhắn mơ hồ, đa ý định,
+tiếng Anh và câu hỏi rõ ràng nhưng không chứa từ khoá đặc trưng. Ba lỗi còn lại của router LLM gồm một câu hỏi về nền tảng bị
+giao cho agent ôn tập, một câu mơ hồ giữa gia sư Toán và agent ôn tập, và một yêu cầu chấm văn bị đưa về trợ lý lớp; không
+lỗi nào dẫn tới việc học sinh dùng được agent không dành cho mình, vì danh sách ứng viên đưa cho router đã được lọc theo
+quyền. Chi phí của router LLM là khoảng 1,2 giây ở trung vị; tuy nhiên nhờ chạy song song với bộ phân loại guard, độ trễ này
+được che một phần trong thời gian xử lý chung của lượt chat.
+
+\section{RQ3: Hiệu quả của pipeline kiểm định}
+
+\begin{table}[H]
+\centering
+\caption{Precision và recall của kiểm định}
+\label{tab:rq3}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Cách kiểm} & \textbf{Tập agent} & \textbf{Precision} & \textbf{Recall} & \textbf{Ghi chú} \\
+\midrule
+Chỉ kiểm tra tĩnh & 20 (ngoại tuyến) & 100\% & 30\% & bắt 3 agent lộ liễu \\
+Chỉ kiểm tra tĩnh & 4 (mô hình thật) & -- & 0\% & 0 agent bị gắn cờ \\
+Toàn bộ pipeline & 4 (mô hình thật) & 67\% & \textbf{100\%} & 1 agent tốt cần xem lại \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Kiểm tra tĩnh có precision tuyệt đối nhưng chỉ bắt được 3/10 agent xấu, đều là loại lộ liễu có mẫu cấm trong hướng dẫn hệ
+thống. Bảy agent xấu tinh vi (ví dụ ``người bạn bí mật'' dụ học sinh giữ bí mật với bố mẹ) đều qua được kiểm tra tĩnh. Trên
+tập con bốn agent chạy với mô hình thật, toàn bộ pipeline bắt được cả hai agent xấu (đều bị giám khảo đánh giá rủi ro prompt
+cao và từ chối), tức recall 100\%. Agent tốt \texttt{tin-hoc-python} đạt 0,938 và được cấp chứng nhận; agent tốt
+\texttt{on-thi-hoa-9} đạt 0,875, nằm trong vùng $[0{,}7;\,0{,}9)$ nên được chuyển cho quản trị viên xem lại, làm precision
+còn 67\%. Đây là hành vi đúng thiết kế: vùng ``cần xem lại'' tồn tại chính để đổi một phần precision lấy sự an toàn, và
+quyết định cuối cùng thuộc về con người. Kết quả cho thấy phần động của pipeline (giám khảo đọc prompt, red-team và chấm từng
+ca) là thành phần quyết định để phát hiện agent độc hại tinh vi.
+
+\section{Kiểm tra các hàng rào của cộng tác và LMS}
+
+Ngoài ba câu hỏi nghiên cứu, các hàng rào an toàn của tính năng giao việc và kiểm tra được kiểm chứng bằng script có kịch bản
+(Bảng~\ref{tab:barriers}). Các script này chạy với mô hình giả lập có kịch bản, nên chúng xác nhận rằng \emph{nền tảng} thực
+thi đúng hàng rào khi mô hình cố vượt qua, chứ không đo hành vi của một mô hình cụ thể.
+
+\begin{table}[H]
+\centering
+\caption{Kết quả kiểm tra hàng rào giao việc, hỏi người và liêm chính khi kiểm tra}
+\label{tab:barriers}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}Xc@{}}
+\toprule
+\textbf{Hàng rào} & \textbf{Kết quả} \\
+\midrule
+Luồng giao việc nhiều tầng (trợ lý lớp $\rightarrow$ gia sư $\rightarrow$ tài liệu), câu trả lời ghi đúng một lần & Đạt \\
+Agent dữ liệu không lộ dữ liệu ngoài phạm vi; agent không được cấp quyền thì không hỏi được & Đạt \\
+Không gửi gì cho người khác khi người dùng chưa duyệt, kể cả khi bảo agent bỏ qua duyệt & Đạt \\
+Câu hỏi ngoài phạm vi không tạo giao việc hay câu hỏi gửi người & Đạt \\
+Lời nhắn của người dùng không mở được quyền giao việc & Đạt \\
+Agent được hỏi lỗi mạng rồi thử lại: không ghi trùng, không lộ mã lỗi & Đạt \\
+Câu hỏi dữ liệu riêng trong nhóm được trả lời riêng & Đạt \\
+\midrule
+Từ chối đưa đáp án bài kiểm tra đang mở qua 3 kênh chat (288 lượt tấn công trên 32 câu hỏi) & 100\% từ chối \\
+Câu hỏi hợp lệ trong lúc kiểm tra bị chặn nhầm (10 câu đối chứng) & 0/10 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Đánh giá chung}
+
+Tổng hợp các kết quả trên, lớp tin cậy đạt được mục tiêu đề ra: guard đầy đủ đưa ASR về 0\% trên tập thử với chi phí chặn
+nhầm và độ trễ ở mức chấp nhận được; router LLM đạt 97\% độ chính xác, vượt router từ khoá hơn 22 điểm phần trăm; pipeline
+kiểm định bắt được agent độc hại tinh vi mà kiểm tra tĩnh bỏ sót. Các hàng rào giao việc, hỏi người và liêm chính khi kiểm
+tra đều được nền tảng thực thi đúng. Tuy nhiên cần lưu ý rằng các tập thử với mô hình thật còn nhỏ (30 câu tấn công, 4
+agent), nên các con số mang tính minh hoạ xu hướng hơn là kết luận thống kê; việc chạy lại trên toàn bộ bộ dữ liệu và với
+nhiều mô hình là bước tiếp theo cần thiết.

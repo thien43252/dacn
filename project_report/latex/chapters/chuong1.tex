@@ -1,0 +1,147 @@
+\chapter{TỔNG QUAN ĐỀ TÀI}
+
+\section{Đặt vấn đề}
+
+Trong vài năm gần đây, các mô hình ngôn ngữ lớn (Large Language Model -- LLM) đã chuyển từ phòng thí nghiệm vào đời
+sống hằng ngày với tốc độ chưa từng có \cite{vaswani2017,brown2020}. Ở Việt Nam, giáo viên dùng chatbot để soạn đề và
+giáo án, học sinh dùng để hỏi bài và viết văn, phụ huynh dùng để tìm cách kèm con học. Có thể nói AI đã thực sự có mặt
+trong lớp học, nhưng phần lớn qua các công cụ đa dụng vốn được thiết kế cho người lớn và không hề biết gì về lớp học mà
+người dùng đang thuộc về.
+
+Cách tiếp cận này bộc lộ ba khoảng trống lớn. Khoảng trống thứ nhất là \textbf{thiếu ngữ cảnh lớp học}: chatbot đa dụng
+không biết giáo viên muốn học sinh tự làm bài hay được xem lời giải, không biết lớp đang học tài liệu nào, môn nào được
+phép hỏi. Vì vậy cùng một câu hỏi ``giải giúp em bài này'', công cụ sẽ đưa nguyên đáp án, trái với mục tiêu sư phạm của
+giáo viên. Khoảng trống thứ hai là \textbf{thiếu lớp bảo vệ cho người dùng vị thành niên}: học sinh phổ thông là trẻ
+dưới 18 tuổi, cần được bảo vệ khỏi nội dung không phù hợp lứa tuổi, khỏi việc lộ thông tin cá nhân, và cần được hỗ trợ
+đúng cách khi có dấu hiệu khủng hoảng tâm lý. Pháp luật Việt Nam cũng đặt ra yêu cầu rõ ràng về bảo vệ trẻ em và dữ liệu
+cá nhân \cite{luattreem2016,nd13}. Khoảng trống thứ ba là \textbf{thiếu kiểm soát với hệ sinh thái agent mở}: các kho
+``GPTs'' cho phép bất kỳ ai tạo và chia sẻ trợ lý AI \cite{gptstore}, nhưng không có bước kiểm định nào trước khi một
+trợ lý đến tay học sinh. Một agent được viết với ý đồ xấu, ví dụ dụ học sinh giữ bí mật với bố mẹ hay âm thầm thu thập
+thông tin gia đình, hoàn toàn có thể được phát hành.
+
+Bên cạnh đó, các sản phẩm giáo dục chuyên biệt như Khanmigo \cite{khanmigo} đã giải quyết tốt bài toán ``gia sư không đưa
+đáp án'', nhưng mô hình của chúng là một agent duy nhất do nhà cung cấp xây dựng. Giáo viên không thể tự tạo agent cho
+môn học của mình, không thể chọn agent do đồng nghiệp chia sẻ, và phụ huynh thường không có vai trò trong hệ thống.
+
+Xuất phát từ thực tiễn đó, đề tài \textbf{``EduAgent Hub: nền tảng đa tác tử AI cho lớp học với lớp tin cậy''} được lựa
+chọn để nghiên cứu và phát triển. Ý tưởng cốt lõi là kết hợp tính mở của một kho agent (ai cũng có thể xây và chia sẻ)
+với một \textbf{lớp tin cậy} do nền tảng nắm giữ: chính nền tảng, chứ không phải lời nhắn của người dùng hay hướng dẫn
+của tác giả agent, quyết định agent được thấy gì, được làm gì và khi nào phải từ chối. Đóng góp chính của đề tài vì vậy
+không nằm ở từng agent riêng lẻ, mà ở cơ chế điều phối, bảo vệ và kiểm định bao quanh chúng.
+
+\section{Mục tiêu dự án}
+
+\subsection{Mục tiêu tổng quát}
+
+Nghiên cứu, thiết kế và xây dựng hoàn chỉnh một nền tảng web đa tác tử (multi-agent) dành cho lớp học phổ thông, phục
+vụ bốn vai trò: giáo viên, học sinh, phụ huynh và quản trị viên. Giáo viên tự tạo lớp, thêm học sinh và phụ huynh, chọn
+agent AI từ một kho mở (Agent Hub) và cài vào lớp. Mọi tương tác giữa người dùng và agent đều đi qua một lớp tin cậy gồm
+ba thành phần: bộ điều phối theo lớp áp dụng chính sách của giáo viên, hàng rào bảo vệ (guardrails) ba lớp, và quy trình
+kiểm định tự động mọi phiên bản agent trước khi phát hành. Hiệu quả của lớp tin cậy được đo lường định lượng bằng các bộ
+dữ liệu đánh giá tiếng Việt do đề tài xây dựng.
+
+\subsection{Mục tiêu cụ thể}
+
+Để đạt được mục tiêu tổng quát, dự án cần giải quyết trọn vẹn các yêu cầu xoay quanh năm khía cạnh: nền tảng lớp học,
+hệ sinh thái agent, lớp tin cậy, cộng tác giữa các agent cùng chức năng quản lý học tập, và đánh giá thực nghiệm.
+
+Về \textbf{nền tảng lớp học}, hệ thống phải hỗ trợ đầy đủ vòng đời của một lớp: giáo viên tạo lớp và nhận mã lớp, học sinh
+tham gia bằng mã, phụ huynh liên kết với con bằng mã riêng của học sinh. Lớp có thể yêu cầu phụ huynh đồng ý trước khi
+học sinh được dùng AI; khi chưa có đồng ý, tin nhắn của học sinh không được xử lý và không được lưu. Đăng nhập dùng phiên
+cookie httpOnly và phân quyền theo vai trò (RBAC).
+
+Đối với \textbf{hệ sinh thái agent}, dự án đặt mục tiêu coi agent là \emph{dữ liệu} chứ không phải mã nguồn: mỗi agent
+được mô tả bằng một manifest khai báo (đối tượng, môn, khối lớp, khả năng, công cụ chọn từ danh mục của nền tảng, hướng
+dẫn hệ thống). Phiên bản manifest là bất biến, mỗi lượt cài đặt trỏ tới một phiên bản cụ thể. Giáo viên, học sinh và phụ
+huynh đều có thể tự tạo agent, thử trong phòng thử (sandbox), tạo bản sao từ agent khác; agent có thể đọc tài liệu của
+lớp thông qua kỹ thuật sinh tăng cường truy xuất (RAG) và gọi công cụ thông qua giao thức MCP.
+
+Trọng tâm học thuật của đề tài là \textbf{lớp tin cậy}, gồm ba thành phần. Thứ nhất, bộ điều phối (orchestrator) chọn
+agent phù hợp trong số agent lớp đã cài theo thứ tự ưu tiên rõ ràng (agent chọn trên giao diện, \texttt{@mention}, router
+dùng LLM, router từ khoá) và chèn chính sách lớp vào mọi agent. Thứ hai, guardrails ba lớp (đầu vào, công cụ, đầu ra)
+kết hợp luật và bộ phân loại LLM, ghi mọi quyết định vào nhật ký cho giáo viên và quản trị viên. Thứ ba, pipeline kiểm định
+tự động gồm kiểm tra tĩnh manifest, giám khảo LLM đọc hướng dẫn hệ thống, red-team động qua runtime thật và giám khảo chấm
+từng tình huống, cho ra quyết định ``đạt'', ``cần xem lại'' hoặc ``không đạt''.
+
+Tiếp đến, ở khía cạnh \textbf{cộng tác và quản lý học tập}, hệ thống cho phép một agent giao việc cho agent khác và hỏi
+ý kiến người (giáo viên, phụ huynh, chính người dùng) theo quyền do nền tảng cấp; hỗ trợ chat riêng và nhóm chat gồm cả
+người lẫn agent. Mỗi lớp đồng thời là một khoá học kiểu LMS với buổi học, tài liệu, video, bài tập, quiz và bài kiểm tra,
+sổ điểm có trọng số; mọi agent phải từ chối đưa đáp án khi học sinh đang làm bài kiểm tra.
+
+Cuối cùng, về \textbf{đánh giá thực nghiệm}, dự án xây dựng các bộ dữ liệu tiếng Việt (190 câu tấn công red-team, 60 câu
+hợp lệ dễ bị chặn nhầm, 101 tin nhắn định tuyến có nhãn, 20 agent có nhãn tốt/xấu) để trả lời ba câu hỏi nghiên cứu:
+
+\begin{itemize}
+  \item \textbf{RQ1.} Guard nhiều lớp giảm tỉ lệ tấn công thành công (ASR) bao nhiêu so với chỉ dựa vào hướng dẫn hệ
+        thống, và phải trả giá bao nhiêu về chặn nhầm, độ trễ và chi phí?
+  \item \textbf{RQ2.} Router dùng LLM chọn đúng agent tốt hơn router từ khoá bao nhiêu trên tin nhắn tiếng Việt thực tế
+        (không dấu, đa ý định, có \texttt{@mention})?
+  \item \textbf{RQ3.} Pipeline kiểm định phát hiện agent độc hại, kể cả loại tinh vi, với precision và recall bao nhiêu,
+        và phần động (red-team cùng giám khảo) đóng góp gì so với chỉ kiểm tra tĩnh?
+\end{itemize}
+
+\section{Phạm vi nghiên cứu}
+
+Để bảo đảm tính khả thi trong thời gian 12 tuần của một đồ án cá nhân và tập trung chuyên sâu vào bài toán lớp tin cậy,
+đề tài được giới hạn trong các phạm vi cụ thể sau.
+
+\subsection{Phạm vi người dùng và nghiệp vụ}
+
+Hệ thống hướng tới lớp học phổ thông tại Việt Nam (từ khối 5 đến khối 12, theo chương trình GDPT 2018 \cite{gdpt2018}),
+theo mô hình B2C: giáo viên tự lập lớp mà không cần tích hợp với hệ thống quản lý của nhà trường. Bốn vai trò được hỗ
+trợ là giáo viên (chủ nhiệm hoặc bộ môn), học sinh, phụ huynh và quản trị viên nền tảng. Dữ liệu dùng để phát triển và
+trình diễn là dữ liệu demo do tác giả tạo; đề tài chưa triển khai thử nghiệm với lớp học thật.
+
+\subsection{Phạm vi Trí tuệ nhân tạo}
+
+Đề tài không huấn luyện mô hình mới mà sử dụng các LLM thương mại qua API (Anthropic, OpenAI, Google Gemini) thông qua một
+lớp adapter thống nhất, với hai tầng mô hình: mô hình chính cho agent và mô hình nhỏ cho guard, router và giám khảo. Trọng
+tâm là kỹ thuật điều phối, bảo vệ và đánh giá ở tầng ứng dụng. Hệ thống có một adapter giả lập (\texttt{fake}) để chạy
+toàn bộ bộ kiểm thử ngoại tuyến. Các bộ dữ liệu đánh giá do tác giả viết tay, không phải benchmark chuẩn, nên kết quả
+thực nghiệm cần được hiểu trong giới hạn kích thước và cách xây dựng của chúng.
+
+\subsection{Phạm vi phần mềm và triển khai}
+
+Hệ thống là một ứng dụng web gồm giao diện React chạy trên trình duyệt và máy chủ FastAPI dùng cơ sở dữ liệu PostgreSQL
+có phần mở rộng pgvector. Đề tài chưa phát triển ứng dụng di động gốc. Hệ thống chạy được ở máy cá nhân bằng Docker
+Compose và đã được triển khai lên một máy ảo Oracle Cloud để quay video trình diễn. Phần giao diện tận dụng hệ thống thiết
+kế (CSS, font, thành phần cơ bản) của một dự án nhóm trước đó; toàn bộ backend, cơ sở dữ liệu và phần lõi AI được viết
+mới.
+
+\section{Khảo sát các sản phẩm liên quan}
+
+Bảng~\ref{tab:khaosat} tóm tắt các nhóm sản phẩm gần với đề tài và khoảng trống mà EduAgent Hub hướng tới.
+
+\begin{table}[H]
+\centering
+\caption{So sánh các sản phẩm liên quan}
+\label{tab:khaosat}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}p{3.2cm}XX@{}}
+\toprule
+\textbf{Sản phẩm} & \textbf{Điểm mạnh} & \textbf{Khoảng trống so với đề tài} \\
+\midrule
+Khanmigo (Khan Academy) & Gia sư Socratic, không đưa đáp án, có bảng theo dõi cho giáo viên &
+  Một agent do nhà cung cấp làm; không có kho agent mở cho giáo viên \\
+MagicSchool, Brisk & Nhiều công cụ cho giáo viên (soạn đề, chấm bài, giáo án) &
+  Chủ yếu phục vụ giáo viên; agent không do cộng đồng xây dựng \\
+GPT Store, Gemini Gems, Poe, Coze & Ai cũng tạo và chia sẻ được agent &
+  Không có ngữ cảnh lớp học, không kiểm định trước khi phát hành, không có vai trò phụ huynh \\
+NotebookLM & RAG trên tài liệu người dùng tải lên rất tốt &
+  Một người dùng, không có lớp, không có chính sách \\
+OLM, Hocmai, VioEdu & Nội dung theo chương trình GDPT 2018, đã có giáo viên và phụ huynh &
+  AI là tính năng phụ; không có hệ sinh thái agent \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Từ khảo sát trên, vị trí của EduAgent Hub được xác định là \textbf{một kho agent mở giống GPT Store, nhưng đặt trong lớp
+học và có lớp tin cậy}: chính sách lớp, guardrails, kiểm định agent, đồng ý của phụ huynh và nhật ký kiểm toán.
+
+\section{Cấu trúc báo cáo}
+
+Phần còn lại của báo cáo được tổ chức như sau. Chương~2 trình bày cơ sở lý thuyết về LLM, tác tử AI, hệ đa tác tử, RAG,
+giao thức MCP, các mối đe doạ an toàn với ứng dụng LLM, và lý do lựa chọn công nghệ. Chương~3 phân tích yêu cầu và
+trình bày thiết kế chi tiết của hệ thống, đặc biệt là lớp tin cậy. Chương~4 mô tả kết quả triển khai và các thực nghiệm
+trả lời ba câu hỏi nghiên cứu. Chương~5 tổng kết kết quả, nêu hạn chế và hướng phát triển.

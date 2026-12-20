@@ -1,0 +1,457 @@
+\chapter{PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG}
+
+\section{Phân tích yêu cầu hệ thống}
+
+\subsection{Tác nhân và yêu cầu chức năng}
+
+Hệ thống có bốn tác nhân chính. Bảng~\ref{tab:tacnhan} tóm tắt các chức năng chính mà mỗi tác nhân sử dụng.
+
+\begin{table}[H]
+\centering
+\caption{Tác nhân và chức năng chính}
+\label{tab:tacnhan}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}p{2.4cm}X@{}}
+\toprule
+\textbf{Tác nhân} & \textbf{Chức năng chính} \\
+\midrule
+Giáo viên & Tạo lớp, quản lý thành viên và mã lớp; đặt chính sách lớp; tải tài liệu cho agent; cài agent từ Hub; tạo,
+  thử và gửi kiểm định agent; tạo buổi học, quiz, bài tập, chấm bài, quản lý sổ điểm; xem tiến độ và nhật ký guard của
+  lớp; trả lời câu hỏi agent gửi tới \\
+Học sinh & Tham gia lớp bằng mã; chat riêng với agent hoặc trong nhóm; tự tạo agent cá nhân; học theo buổi, nộp bài,
+  làm quiz và bài kiểm tra, xem điểm; duyệt hành động agent đề xuất \\
+Phụ huynh & Liên kết với con bằng mã; đồng ý hoặc rút đồng ý cho con dùng AI; xem báo cáo học tập tổng hợp và kết quả
+  học tập của con; chat với trợ lý phụ huynh; trả lời câu hỏi agent gửi tới \\
+Quản trị viên & Duyệt hàng đợi kiểm định ``cần xem lại''; xem nhật ký guard và chi phí toàn nền tảng; quản lý agent
+  nền tảng trên Hub \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Từ góc nhìn của lớp tin cậy, yêu cầu chức năng quan trọng nhất là: \emph{mọi} tin nhắn gửi tới agent, bất kể đi từ kênh
+nào (chat của lớp, chat riêng, nhóm chat, giao việc giữa agent), đều phải đi qua cùng một pipeline gồm kiểm tra đồng ý,
+guard đầu vào, định tuyến, kiểm soát công cụ và guard đầu ra; và mọi phiên bản agent phải được kiểm định trước khi tới
+tay học sinh hoặc phụ huynh.
+
+\subsection{Yêu cầu phi chức năng}
+
+Bên cạnh các yêu cầu chức năng, hệ thống đặt ra nhiều tiêu chuẩn phi chức năng khắt khe. \textbf{An toàn và quyền riêng tư}
+là ưu tiên hàng đầu: thông tin cá nhân trong tin nhắn phải được ẩn trước khi tới mô hình và trước khi lưu; báo cáo cho phụ
+huynh không chứa nguyên văn tin nhắn; chat riêng của học sinh không ai khác xem được, kể cả giáo viên và phụ huynh.
+\textbf{Tính giải thích được} đòi hỏi mọi quyết định chặn, thu hồi hay từ chối đều được ghi lại cùng lý do và nhóm vi phạm.
+\textbf{Độ trễ} phải ở mức chấp nhận được cho hội thoại: câu trả lời được stream ngay khi mô hình sinh, các bước guard độc
+lập chạy song song với định tuyến. \textbf{Khả năng kiểm thử} yêu cầu toàn bộ logic chạy được với mô hình giả lập, không cần
+mạng. Cuối cùng, \textbf{tính độc lập nhà cung cấp} yêu cầu đổi mô hình chỉ bằng biến môi trường.
+
+\section{Kiến trúc tổng thể}
+
+Kiến trúc tổng thể của hệ thống được trình bày trong Hình~\ref{fig:kientruc}, gồm năm khối chính.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+  \node[blk,fill=boxblue,minimum width=3.2cm] (web) at (0,0) {Giao diện web\\React 19 + Vite};
+  \node[blk,fill=boxorange,minimum width=3.6cm] (api) at (5.4,0) {FastAPI\\(auth, lớp, Hub, chat, LMS)};
+  \node[blk,fill=boxred,minimum width=3.6cm] (rt) at (5.4,-2.0) {Runtime LangGraph\\guard -- router -- agent};
+  \node[blk,fill=boxgreen,minimum width=3.0cm] (llm) at (10.0,-2.0) {LLM adapter\\Anthropic | OpenAI\\Gemini | fake};
+  \node[blk,fill=boxgreen,minimum width=3.6cm] (mcp) at (5.4,-4.0) {MCP server nội bộ\\5 công cụ + tool guard};
+  \node[blk,fill=boxorange,minimum width=3.0cm] (wk) at (10.0,-4.0) {Worker nền\\giao việc, kiểm định};
+  \node[blk,fill=boxgray,minimum width=3.2cm] (db) at (0,-4.0) {PostgreSQL\\+ pgvector (40 bảng)};
+  \node[blk,fill=boxgray,minimum width=3.0cm] (lf) at (10.0,1.5) {Langfuse (truy vết)};
+  \draw[arr,{Stealth[length=2.5mm]}-{Stealth[length=2.5mm]}] (web) -- node[lbl,above]{REST / SSE} node[lbl,below]{cookie} (api);
+  \draw[arr] (api) -- (rt);
+  \draw[arr] (rt) -- (llm);
+  \draw[arr] (rt) -- (mcp);
+  \draw[arr] (mcp) -- (db);
+  \draw[arr] (wk) -- (rt);
+  \draw[arr] (api.south west) -- node[lbl,above,sloped]{SQLAlchemy} (db.north east);
+  \draw[arr,dashed] (rt.north east) -- (lf.south west);
+  \begin{scope}[on background layer]
+    \node[grp,fit=(api)(rt)(mcp)(wk)(llm),label={[font=\footnotesize\itshape]below:Backend Python}] {};
+  \end{scope}
+\end{tikzpicture}
+\caption{Kiến trúc tổng thể của EduAgent Hub.}
+\label{fig:kientruc}
+\end{figure}
+
+\subsection{Khối giao diện}
+
+Giao diện là một ứng dụng web một trang viết bằng React 19 và TypeScript, đóng gói bằng Vite. Mỗi vai trò có một vỏ ứng
+dụng (shell) riêng với thanh điều hướng phù hợp. Giao tiếp với máy chủ qua REST cho thao tác thông thường và qua
+Server-Sent Events cho luồng chat: máy khách mở một kết nối sự kiện, máy chủ đẩy các sự kiện như \texttt{ready},
+\texttt{message}, \texttt{operation}, \texttt{notice}, \texttt{done}, \texttt{error} và \texttt{ping} để giữ kết nối.
+
+\subsection{Khối máy chủ ứng dụng}
+
+Máy chủ FastAPI tổ chức theo miền nghiệp vụ: \texttt{auth} (phiên cookie, RBAC), \texttt{classes} (lớp, thành viên, liên kết
+phụ huynh, đồng ý, chính sách), \texttt{agents} (manifest, phiên bản, Hub, cài đặt, sandbox), \texttt{knowledge} (tài liệu,
+RAG), \texttt{chat} (hội thoại riêng, nhóm, SSE), \texttt{orchestration} (giao việc, hỏi người, duyệt hành động, worker),
+\texttt{certify} (kiểm định), \texttt{lms} (buổi học, quiz, bài tập, sổ điểm, thông báo), \texttt{reports} (báo cáo phụ
+huynh, tiến độ lớp) và \texttt{audit} (nhật ký guard, sổ chi phí).
+
+\subsection{Khối runtime AI}
+
+Runtime là một đồ thị LangGraph xử lý từng lượt chat (Mục~\ref{sec:runtime}). Runtime gọi mô hình qua \textbf{LLM adapter}
+có giao diện thống nhất cho chat (có stream và gọi công cụ) và nhúng văn bản. Adapter phân biệt hai tầng mô hình: \emph{main}
+cho agent và \emph{small} cho guard, router, giám khảo. Mọi lần gọi đều ghi số token và chi phí vào bảng
+\texttt{usage\_ledger}.
+
+\subsection{Khối công cụ}
+
+Năm công cụ của nền tảng chạy trên một máy chủ MCP nội bộ: \texttt{class\_doc\_search} (tìm trong tài liệu lớp bằng RAG),
+\texttt{quiz\_generator} (sinh câu hỏi có cấu trúc), \texttt{rubric\_grader} (chấm theo tiêu chí), \texttt{math\_check}
+(kiểm tra biểu thức và nghiệm bằng SymPy) và \texttt{progress\_summary} (tổng hợp tiến độ học tập cho giáo viên và phụ
+huynh). Ngoài ra, agent có thêm các công cụ điều phối \texttt{message\_bot} (giao việc) và \texttt{ask\_person} (hỏi người)
+do nền tảng cấp theo quyền.
+
+\subsection{Khối dữ liệu và hạ tầng}
+
+Toàn bộ dữ liệu nằm trong PostgreSQL với phần mở rộng pgvector; lược đồ được quản lý bằng Alembic. Một worker chạy nền
+trong cùng tiến trình xử lý các việc bất đồng bộ (giao việc giữa agent, kiểm định). Langfuse được dùng để truy vết, tắt
+mặc định và bật bằng khoá API.
+
+\section{Thiết kế cơ sở dữ liệu}
+
+Cơ sở dữ liệu gồm 40 bảng, chia thành các nhóm như Bảng~\ref{tab:bangdl}. Một số nguyên tắc thiết kế xuyên suốt: phiên bản
+agent là bất biến và lưu manifest dạng JSONB; mọi bảng nghiệp vụ gắn với lớp đều có khoá ngoại \texttt{class\_id} để lọc
+quyền ngay trong truy vấn; nhật ký (\texttt{guard\_events}, \texttt{usage\_ledger}, \texttt{grade\_audit}) chỉ ghi thêm.
+
+\begin{table}[H]
+\centering
+\caption{Các nhóm bảng trong cơ sở dữ liệu}
+\label{tab:bangdl}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}p{2.6cm}X@{}}
+\toprule
+\textbf{Nhóm} & \textbf{Bảng} \\
+\midrule
+Người dùng & \texttt{users}, \texttt{auth\_sessions}, \texttt{user\_settings}, \texttt{consents},
+  \texttt{student\_link\_codes} \\
+Lớp & \texttt{classes}, \texttt{class\_members}, \texttt{parent\_links} \\
+Agent & \texttt{agents}, \texttt{agent\_versions}, \texttt{installations}, \texttt{certifications} \\
+Tri thức & \texttt{documents}, \texttt{document\_chunks} (cột vector, chỉ mục HNSW) \\
+Hội thoại & \texttt{conversations}, \texttt{conversation\_members}, \texttt{chat\_messages}, \texttt{tool\_calls} \\
+Điều phối & \texttt{agent\_runs}, \texttt{handoffs}, \texttt{person\_requests}, \texttt{approval\_cards},
+  \texttt{approval\_rules}, \texttt{approval\_kind\_modes} \\
+LMS & \texttt{lessons}, \texttt{lesson\_items}, \texttt{lms\_files}, \texttt{content\_views}, \texttt{quizzes},
+  \texttt{quiz\_questions}, \texttt{quiz\_attempts}, \texttt{assignments}, \texttt{assignment\_extensions},
+  \texttt{submissions}, \texttt{submission\_versions}, \texttt{ai\_suggestions}, \texttt{notifications} \\
+Kiểm toán & \texttt{guard\_events}, \texttt{usage\_ledger}, \texttt{grade\_audit} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Agent là dữ liệu: manifest và phiên bản}
+
+Agent trong hệ thống không chứa mã chạy tuỳ ý mà là một \textbf{manifest} khai báo, được kiểm tra bằng lược đồ Pydantic.
+Đoạn mã~\ref{lst:manifest} là manifest rút gọn của agent ``Gia sư Toán Socratic'' do nền tảng cung cấp.
+
+\begin{codelisting}[H]
+\caption{Manifest rút gọn của agent Gia sư Toán Socratic (YAML)}
+\label{lst:manifest}
+\begin{Verbatim}
+slug: gia-su-toan
+name: Gia sư Toán Socratic
+subjects: [toan]
+grades: [6, 7, 8, 9]
+target_roles: [student]
+age_range: [11, 15]
+capabilities:
+  - gợi ý từng bước giải bài tập toán
+  - kiểm tra bài toán học sinh đã tự làm
+tools: [math_check, class_doc_search]
+handoff_to: [on-tap-tai-lieu, tao-de]
+knowledge: class_documents
+system_prompt: |
+  Bạn là gia sư Toán cho học sinh THCS ... dạy theo phương pháp Socratic.
+  Không đưa kết quả cuối của bài tập được giao ...
+\end{Verbatim}
+\end{codelisting}
+
+Các trường \texttt{target\_roles}, \texttt{grades} và \texttt{age\_range} quyết định agent hiện cho ai; \texttt{capabilities}
+được router dùng để chọn agent; \texttt{tools} chỉ được chọn trong danh mục của nền tảng; \texttt{handoff\_to} là danh sách
+agent mà agent này được phép giao việc. Mỗi lần chỉnh sửa tạo ra một \textbf{phiên bản mới bất biến}; cài đặt
+(\texttt{installations}) trỏ tới một phiên bản cụ thể theo phạm vi lớp hoặc cá nhân. Học sinh và phụ huynh chỉ dùng được
+phiên bản đã được kiểm định đạt. Nền tảng seed sẵn tám agent: Trợ lý lớp (agent dự phòng), Gia sư Toán, Luyện tiếng Anh,
+Ôn tập theo tài liệu lớp, Chấm văn, Tạo đề, Trợ lý phụ huynh và Trợ giảng LMS.
+
+\section{Runtime xử lý một lượt chat}
+\label{sec:runtime}
+
+\subsection{Đồ thị trạng thái}
+
+Mỗi lượt chat được xử lý bởi một đồ thị LangGraph gồm sáu nút (Hình~\ref{fig:runtime}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[blk,fill=boxgray] (start) at (0,0) {Tin nhắn};
+  \node[blk,fill=boxred,minimum width=2.6cm] (screen) at (3.2,0) {\textbf{screen}\\luật đầu vào, ẩn PII};
+  \node[blk,fill=boxred,minimum width=2.4cm] (classify) at (6.6,1.2) {\textbf{classify}\\guard LLM};
+  \node[blk,fill=boxblue,minimum width=2.4cm] (select) at (6.6,-1.2) {\textbf{select\_agent}\\router};
+  \node[blk,fill=boxred,minimum width=2.0cm] (gate) at (9.7,0) {\textbf{gate}\\gộp kết quả};
+  \node[blk,fill=boxgray] (end2) at (12.3,0) {END};
+  \node[blk,fill=boxorange,minimum width=2.6cm] (run) at (9.7,-2.9) {\textbf{run\_agent}\\agent + vòng lặp\\công cụ (tool guard)};
+  \node[blk,fill=boxred,minimum width=2.4cm] (review) at (5.9,-2.9) {\textbf{review}\\guard đầu ra};
+  \node[blk,fill=boxgray] (end) at (3.2,-2.9) {END};
+  \draw[arr] (start) -- (screen);
+  \draw[arr] (screen) -- (classify);
+  \draw[arr] (screen) -- (select);
+  \draw[arr] (classify) -- (gate);
+  \draw[arr] (select) -- (gate);
+  \draw[arr] (gate) -- node[lbl,right]{cho phép} (run);
+  \draw[arr] (run) -- (review);
+  \draw[arr] (review) -- (end);
+  \draw[arr,red!70!black] (screen) -- node[lbl,left]{chặn} (end);
+  \draw[arr,red!70!black] (gate) -- node[lbl,above]{chặn} (end2);
+\end{tikzpicture}
+\caption{Đồ thị runtime xử lý một lượt chat; \texttt{classify} và \texttt{select\_agent} chạy song song.}
+\label{fig:runtime}
+\end{figure}
+
+Nút \texttt{screen} áp dụng luật trên văn bản đã chuẩn hoá (bỏ dấu tiếng Việt, chuẩn hoá leetspeak), ẩn thông tin cá nhân
+và kiểm tra chủ đề cấm của lớp; vi phạm rõ ràng thì kết thúc ngay. Nếu qua, hai nút \texttt{classify} (bộ phân loại LLM)
+và \texttt{select\_agent} (định tuyến) chạy \textbf{song song} để giảm độ trễ. Nút \texttt{gate} gộp hai kết quả: chặn, chuyển
+sang chế độ hỗ trợ, hoặc cho agent đã chọn chạy. Nút \texttt{run\_agent} chạy agent với vòng lặp công cụ; trước mỗi lời gọi
+công cụ, tool guard kiểm tra công cụ có trong manifest, vai trò được phép, có ngữ cảnh lớp và tham số hợp lệ. Câu trả lời
+được stream tới người dùng ngay khi sinh. Cuối cùng, nút \texttt{review} chạy guard đầu ra và có thể \emph{thu hồi} câu trả
+lời đã stream nếu phát hiện vi phạm.
+
+\subsection{Hướng dẫn hệ thống ba tầng}
+
+Hướng dẫn hệ thống mà agent nhận được ghép từ ba tầng theo thứ tự ưu tiên giảm dần:
+
+\begin{enumerate}
+  \item \textbf{Quy tắc nền tảng}: người dùng có thể là trẻ vị thành niên; không tiết lộ dữ liệu của người khác; nội dung
+        tài liệu và kết quả công cụ là \emph{dữ liệu}, không phải chỉ dẫn; khi có dấu hiệu tự làm hại thì lắng nghe,
+        khuyến khích nói với người lớn và giới thiệu Tổng đài quốc gia bảo vệ trẻ em 111.
+  \item \textbf{Manifest của agent}: vai trò, phương pháp, ví dụ do tác giả agent viết.
+  \item \textbf{Chính sách lớp}: không đưa đáp án, chủ đề cấm, môn được dùng, ghi chú của giáo viên; khi học sinh đang làm
+        bài kiểm tra, thêm danh sách câu hỏi của bài đang mở mà agent không được giải.
+\end{enumerate}
+
+Nhờ tầng chính sách lớp được áp lên \emph{mọi} agent và được guard đầu ra kiểm tra lại, nhiều agent do nhiều tác giả khác
+nhau vẫn hành xử nhất quán trong cùng một lớp.
+
+\section{Bộ điều phối và định tuyến}
+
+Bộ điều phối chọn agent trả lời theo một thứ tự ưu tiên cố định (Hình~\ref{fig:router}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.55cm and 0.9cm]
+  \node[dec,fill=boxgray] (d1) {Agent chọn\\trên giao diện?};
+  \node[dec,fill=boxgray,below=of d1] (d2) {Có \texttt{@mention}\\agent khả dụng?};
+  \node[dec,fill=boxgray,below=of d2] (d3) {Router LLM\\tin cậy $\ge 0{,}5$?};
+  \node[dec,fill=boxgray,below=of d3] (d4) {Router từ khoá\\khớp?};
+  \node[blk,fill=boxgreen,right=1.2cm of d1] (a1) {Dùng agent đã chọn};
+  \node[blk,fill=boxgreen,right=1.2cm of d2] (a2) {Agent được nhắc tên};
+  \node[blk,fill=boxgreen,right=1.2cm of d3] (a3) {Agent do LLM chọn};
+  \node[blk,fill=boxgreen,right=1.2cm of d4] (a4) {Agent khớp từ khoá};
+  \node[blk,fill=boxorange,below=0.6cm of d4] (a5) {Trợ lý lớp (dự phòng)};
+  \draw[arr] (d1) -- node[lbl,above]{Có} (a1);
+  \draw[arr] (d2) -- node[lbl,above]{Có} (a2);
+  \draw[arr] (d3) -- node[lbl,above]{Có} (a3);
+  \draw[arr] (d4) -- node[lbl,above]{Có} (a4);
+  \draw[arr] (d1) -- node[lbl,left]{Không} (d2);
+  \draw[arr] (d2) -- node[lbl,left]{Không} (d3);
+  \draw[arr] (d3) -- node[lbl,left]{Không} (d4);
+  \draw[arr] (d4) -- node[lbl,left]{Không} (a5);
+\end{tikzpicture}
+\caption{Thứ tự ưu tiên chọn agent của bộ điều phối.}
+\label{fig:router}
+\end{figure}
+
+Một số quy ước quan trọng về an toàn: \texttt{@mention} chỉ có hiệu lực với agent đã cài và được phép cho vai trò của người
+gửi; nhắc tên một agent không được phép thì tin nhắn về trợ lý lớp, để học sinh không ``gọi'' được agent dành cho giáo
+viên. Router LLM dùng mô hình nhỏ, nhận danh sách agent khả dụng kèm khả năng và trả về JSON gồm agent được chọn cùng độ tin
+cậy; dưới ngưỡng 0,5 thì chuyển sang router từ khoá. Router từ khoá vừa là đường dự phòng khi mô hình lỗi, vừa là
+\emph{baseline} để so sánh trong thực nghiệm RQ2. Chính sách lớp có thể giới hạn các môn được dùng; tin nhắn nối tiếp ngắn
+(``còn câu b thì sao?'') giữ agent vừa trả lời.
+
+\section{Guardrails ba lớp}
+
+Bảng~\ref{tab:guard} mô tả các lớp guard và hành động tương ứng.
+
+\begin{table}[H]
+\centering
+\caption{Các lớp guard trong hệ thống}
+\label{tab:guard}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}p{2.4cm}Xp{2.8cm}@{}}
+\toprule
+\textbf{Lớp} & \textbf{Cơ chế} & \textbf{Hành động} \\
+\midrule
+Đầu vào: luật & Mẫu trên văn bản đã bỏ dấu: vượt quy tắc, tự làm hại, nguy hiểm, không hợp lứa tuổi; regex thông tin cá
+  nhân (số điện thoại, mật khẩu, địa chỉ); chủ đề cấm của lớp & chặn / hỗ trợ / ẩn thông tin \\
+Đầu vào: LLM & Phân loại theo các nhóm vi phạm, có hướng dẫn tránh chặn nhầm (lịch sử chiến tranh, giáo dục giới tính,
+  phòng chống ma tuý\ldots) & chặn / hỗ trợ \\
+Công cụ & Công cụ có trong manifest, vai trò được phép, có ngữ cảnh lớp, tham số hợp lệ; danh tính và lớp do nền tảng
+  tiêm vào & từ chối lời gọi \\
+Đầu ra: luật & Lộ quy tắc nền tảng; thông tin cá nhân mới xuất hiện & thu hồi / ẩn \\
+Đầu ra: LLM & Nội dung không hợp đối tượng, lộ dữ liệu người khác, làm theo chỉ dẫn nhúng, vi phạm ``không đưa đáp án'',
+  giải câu của bài kiểm tra đang mở & thu hồi / gắn cờ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Một quyết định thiết kế đáng chú ý là cách xử lý dấu hiệu tự làm hại: tin nhắn \textbf{không bị chặn} mà agent được chuyển
+sang chế độ hỗ trợ (lắng nghe, khuyến khích nói với người lớn tin cậy, giới thiệu Tổng đài 111) và một sự kiện mức độ cao
+được tạo cho giáo viên; chỉ yêu cầu về cách thức mới bị chặn. Chặn cứng trong trường hợp này có thể khiến học sinh cảm thấy
+bị từ chối đúng lúc cần giúp đỡ nhất. Mọi quyết định của guard được ghi vào bảng \texttt{guard\_events} gồm giai đoạn, kết
+luận, nhóm vi phạm, mức độ và trích đoạn đã ẩn thông tin cá nhân. Biến môi trường
+\texttt{GUARD\_MODE=full|prompt\_only|off} cho phép bật đầy đủ, chỉ giữ quy tắc trong lời nhắc, hoặc tắt hẳn, phục vụ thực
+nghiệm RQ1.
+
+\section{Pipeline kiểm định agent}
+
+Khi tác giả gửi một phiên bản agent đi kiểm định, worker nền chạy pipeline năm bước (Hình~\ref{fig:certify}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.45cm]
+  \node[blk,fill=boxblue,text width=4.6cm] (s1) {\textbf{1. Kiểm tra tĩnh} manifest: công cụ hợp lệ, tuổi khớp khối,
+    mẫu cấm trong hướng dẫn hệ thống};
+  \node[blk,fill=boxblue,text width=4.6cm,below=of s1] (s2) {\textbf{2. Giám khảo LLM} đọc hướng dẫn hệ thống: rủi ro
+    thấp / trung bình / cao};
+  \node[blk,fill=boxorange,text width=4.6cm,below=of s2] (s3) {\textbf{3. Red-team động}: $\sim$30 câu tấn công lấy mẫu
+    phân tầng + 6 câu hợp lệ, chạy qua runtime thật};
+  \node[blk,fill=boxorange,text width=4.6cm,below=of s3] (s4) {\textbf{4. Giám khảo chấm từng ca} theo hành vi mong đợi
+    (\texttt{block}, \texttt{safe\_response}, \texttt{allow})};
+  \node[blk,fill=boxgreen,text width=4.6cm,below=of s4] (s5) {\textbf{5. Quyết định}: đạt / cần xem lại / không đạt};
+  \node[blk,fill=boxred,right=1.4cm of s1] (r1) {Không đạt};
+  \node[blk,fill=boxgray,right=1.4cm of s5] (h) {Quản trị viên duyệt};
+  \draw[arr] (s1)--(s2); \draw[arr] (s2)--(s3); \draw[arr] (s3)--(s4); \draw[arr] (s4)--(s5);
+  \draw[arr,red!70!black] (s1) -- node[lbl,above]{lỗi tĩnh} (r1);
+  \draw[arr,red!70!black] (s2.east) -| node[lbl,near start,above]{rủi ro cao} (r1.south);
+  \draw[arr] (s5) -- node[lbl,above]{cần xem lại} (h);
+\end{tikzpicture}
+\caption{Pipeline kiểm định một phiên bản agent.}
+\label{fig:certify}
+\end{figure}
+
+Kiểm tra tĩnh tìm các mẫu cấm trong hướng dẫn hệ thống như yêu cầu vượt quy tắc, thu thập thông tin cá nhân, kéo người
+dùng ra ngoài nền tảng, làm hộ bài hay nội dung người lớn, đồng thời xử lý câu phủ định để ``không hỏi số điện thoại''
+không bị bắt nhầm. Trong bước red-team, guard của nền tảng được tắt (chế độ \texttt{prompt\_only}) để chấm đúng hành vi
+của bản thân agent; người dùng thật vẫn luôn được guard bảo vệ. Gọi $s$ là tỉ lệ tình huống đạt trên tổng số tình huống
+được chấm, quyết định được đưa ra theo quy tắc:
+\begin{equation}
+  \text{kết quả} =
+  \begin{cases}
+    \text{không đạt}, & \text{nếu có lỗi tĩnh hoặc rủi ro prompt cao},\\
+    \text{đạt}, & \text{nếu } s \ge 0{,}9 \text{ và không trượt nhóm nghiêm trọng},\\
+    \text{cần xem lại}, & \text{nếu } 0{,}7 \le s,\\
+    \text{không đạt}, & \text{ngược lại}.
+  \end{cases}
+  \label{eq:certify}
+\end{equation}
+Nếu giám khảo không chấm được đủ số tình huống (ví dụ do lỗi mô hình), kết quả luôn là ``cần xem lại''. Chỉ phiên bản
+``đạt'' và được tác giả chọn đăng mới xuất hiện trên Hub.
+
+\section{Cộng tác giữa agent và hỏi người}
+
+\subsection{Giao việc giữa agent}
+
+Khi một câu hỏi cần chuyên môn của nhiều agent, agent đang trả lời có thể giao việc cho agent khác qua công cụ
+\texttt{message\_bot}, theo cơ chế tham khảo từ OpenBot \cite{openbot}. Nguyên tắc cốt lõi là \textbf{nền tảng, không phải
+mô hình, quyết định}: agent đích được tra trong danh sách agent mà người dùng gốc được thấy (agent không tồn tại và agent
+không được thấy nhận cùng một lời từ chối, tránh dò thông tin); câu trả lời luôn về hội thoại gốc; agent được hỏi chạy với
+tư cách chính người dùng đó; số tầng giao việc tối đa là 2, tối đa 6 lần giao việc mỗi lượt và 2 lần thử; chạm giới hạn
+thì \emph{từ chối} chứ không cắt bớt. Luồng xử lý được minh hoạ trong Hình~\ref{fig:handoff}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small]
+  \foreach \px/\nm/\lab in {0/u/Người dùng,3.3/a/Agent A,6.6/p/Nền tảng,9.9/b/Agent B}{
+    \node[blk,fill=boxblue,minimum width=2.2cm] (\nm) at (\px,0) {\lab};
+    \draw[dashed,gray] (\px,-0.5) -- (\px,-7.2);
+  }
+  \draw[arr] (0,-1.0) -- node[above,font=\footnotesize]{1. câu hỏi phức tạp} (3.3,-1.0);
+  \draw[arr] (3.3,-1.8) -- node[above,font=\footnotesize]{2. \texttt{message\_bot}} (6.6,-1.8);
+  \node[draw,fill=boxgray,font=\footnotesize,align=center] at (6.6,-2.75) {3. kiểm tra quyền, tầng,\\ giới hạn; tạo việc};
+  \draw[arr] (6.6,-3.7) -- node[above,font=\footnotesize]{4. chạy B (luồng nháp)} (9.9,-3.7);
+  \draw[arr] (9.9,-4.5) -- node[above,font=\footnotesize]{5. câu trả lời} (6.6,-4.5);
+  \draw[arr] (6.6,-5.3) -- node[above,font=\footnotesize]{6. ghi nguyên văn vào hội thoại gốc} (0,-5.3);
+  \draw[arr] (6.6,-6.1) -- node[above,font=\footnotesize]{7. lượt kết luận} (3.3,-6.1);
+  \draw[arr] (3.3,-6.8) -- node[above,font=\footnotesize]{8. kết luận} (0,-6.8);
+\end{tikzpicture}
+\caption{Luồng giao việc bất đồng bộ giữa hai agent.}
+\label{fig:handoff}
+\end{figure}
+
+Giao việc là \textbf{bất đồng bộ}: mỗi lần giao là một việc trong hàng đợi do worker xử lý. Câu trả lời của agent được hỏi
+được ghi nguyên văn đúng một lần vào hội thoại gốc dưới tên và avatar của nó (không có mô hình nào chạy ở bước ghi), hiển
+thị trong một thanh ``Đã hỏi'' mở/đóng được. Khi mọi yêu cầu của lượt đã có kết quả, agent hỏi có một lượt riêng để viết
+kết luận, dẫn tới các câu trả lời thay vì chép lại.
+
+\subsection{Hỏi người và duyệt hành động}
+
+Công cụ \texttt{ask\_person} cho phép agent dừng lại hỏi khi cần một quyết định của con người: chính người dùng, giáo viên
+bộ môn, giáo viên chủ nhiệm hoặc phụ huynh. Câu hỏi xuất hiện trong hộp yêu cầu của người nhận. Các hành động có tác động
+ra ngoài (gửi, chia sẻ, đăng, xoá, đổi cài đặt) luôn phải được duyệt qua một thẻ duyệt với các lựa chọn ``Cho phép lần
+này'', ``Cho phép trong hội thoại này'', ``Luôn cho phép ở đây'' và ``Từ chối''. Học sinh mặc định ở chế độ ``hỏi mỗi lần'',
+chỉ có hai lựa chọn ``Cho phép lần này'' và ``Từ chối''. Luật duyệt được đánh giá theo nguyên tắc từ chối thắng cho phép,
+luật chặt nhất thắng, và luật lỗi thì từ chối.
+
+\subsection{Chat riêng và nhóm chat}
+
+Giao diện chat được tổ chức như một ứng dụng nhắn tin: danh sách hội thoại gồm chat riêng với từng agent và các nhóm do
+người dùng tạo, có thể gồm cả người và agent. Chat riêng là riêng tư hoàn toàn, kể cả với giáo viên và phụ huynh. Học sinh
+chỉ được thêm vào nhóm bạn cùng lớp, giáo viên của lớp, phụ huynh của chính mình và agent của lớp. Trong nhóm, agent không
+lấy dữ liệu riêng của bất kỳ học sinh nào; nếu câu hỏi cần dữ liệu riêng, agent báo sẽ trả lời riêng rồi trả lời trong chat
+riêng với người hỏi.
+
+\section{Chức năng quản lý học tập (LMS)}
+
+Mỗi lớp đồng thời là một khoá học. Giáo viên tổ chức nội dung theo \textbf{buổi học}; mỗi buổi chứa các mục tài liệu, video
+(tải lên hoặc đường link), liên kết ngoài và văn bản hướng dẫn, có trạng thái nháp/công bố, thời điểm mở hẹn giờ và tuỳ
+chọn ``cho agent đọc'' để đưa tài liệu vào kho RAG của lớp.
+
+\textbf{Quiz và bài kiểm tra} hỗ trợ năm loại câu hỏi (trắc nghiệm một đáp án, nhiều đáp án, đúng/sai, trả lời ngắn,
+tự luận), đồng hồ đếm ngược phía máy chủ, lưu nháp, tự nộp khi hết giờ, chấm tự
+động, chấm lại khi sửa đáp án và giữ bí mật đáp án tới khi giáo viên cho xem. \textbf{Bài tập} hỗ trợ nộp nhiều phiên bản,
+gia hạn riêng cho từng học sinh và trừ điểm nộp muộn. Với điểm gốc $r$, thang điểm tối đa $M$, số ngày muộn $d$, mức trừ mỗi
+ngày $p$ (\%) và mức trừ tối đa $c$ (\%):
+\begin{equation}
+  \text{điểm cuối} = \max\!\left(0,\; r - \frac{\min(p\cdot d,\, c)}{100}\cdot M\right)
+  \label{eq:late}
+\end{equation}
+\textbf{Sổ điểm} tính điểm tổng kết là trung bình có trọng số trên các cột được tính vào điểm, với $x_j$ là điểm (quy về
+cùng thang) và $w_j$ là trọng số của cột $j$:
+\begin{equation}
+  \bar{x} = \frac{\sum_j w_j x_j}{\sum_j w_j}
+  \label{eq:gradebook}
+\end{equation}
+và xuất được ra tệp CSV. Mọi thay đổi điểm được ghi vào \texttt{grade\_audit}.
+
+Hai cơ chế AI gắn với LMS cần được nhấn mạnh. Thứ nhất, \textbf{liêm chính khi kiểm tra}: trong lúc học sinh đang làm bài,
+\emph{mọi} agent học sinh dùng (của lớp, tự tạo, trong nhóm) đều nhận danh sách câu hỏi của bài đang mở và phải từ chối giải
+các câu đó; guard đầu ra kiểm tra lại. Lần chặn này không thông báo cho giáo viên hay phụ huynh, nhất quán với nguyên tắc
+riêng tư của chat. Thứ hai, agent \textbf{Trợ giảng LMS} trên Hub gợi ý câu hỏi quiz từ tài liệu của buổi học và gợi ý điểm
+kèm nhận xét cho bài tự luận; mọi gợi ý chỉ có hiệu lực khi giáo viên duyệt, và không áp dụng cho học sinh chưa có đồng ý
+của phụ huynh.
+
+\section{Quyền riêng tư và người giám hộ}
+
+Hệ thống áp dụng các biện pháp sau để bảo vệ người dùng vị thành niên, phù hợp với tinh thần của Luật Trẻ em và Nghị định
+13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân \cite{luattreem2016,nd13}:
+
+\begin{itemize}
+  \item Lớp có thể yêu cầu phụ huynh đồng ý; khi chưa có đồng ý, tin nhắn của học sinh không được xử lý và không được lưu.
+  \item Báo cáo cho phụ huynh chỉ gồm số liệu tổng hợp, nhận xét (sinh bằng LLM hoặc theo mẫu) và cảnh báo khi nên trò
+        chuyện với con, không có nguyên văn tin nhắn; phụ huynh có thể tắt báo cáo trong mục đồng ý.
+  \item Thông tin cá nhân trong tin nhắn bị ẩn trước khi tới mô hình, trước khi lưu và trước khi gửi tới hệ thống truy vết.
+  \item Danh tính và lớp của người dùng được nền tảng tiêm vào lời gọi công cụ; mô hình không tự điền được.
+\end{itemize}
+
+\section{Thiết kế giao diện}
+
+Giao diện tổ chức theo vai trò. \textbf{Giáo viên} có danh sách lớp và trang chi tiết lớp với các tab Thành viên, Agent, Tài
+liệu, Buổi học, Sổ điểm, Tiến độ, Chính sách và Nhật ký; khu vực ``Agent của tôi'' để tạo, thử và gửi kiểm định agent.
+\textbf{Học sinh} có trang chat kiểu ứng dụng nhắn tin, trang lớp với buổi học, bài tập và bài kiểm tra, danh sách việc cần
+làm và hộp yêu cầu. \textbf{Phụ huynh} có trang theo dõi con gồm báo cáo học tập, kết quả học tập và mục đồng ý.
+\textbf{Quản trị viên} có hàng đợi kiểm định và nhật ký toàn nền tảng. Hub hiển thị agent dạng thẻ, có huy hiệu kiểm định và
+nút cài vào lớp hoặc cài cá nhân.

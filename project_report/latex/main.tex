@@ -1,0 +1,174 @@
+%% =====================================================================
+%% Báo cáo Dự án Công nghệ: EduAgent Hub
+%% Biên dịch trên Overleaf bằng pdfLaTeX (mặc định). XeLaTeX/LuaLaTeX cũng chạy được.
+%% =====================================================================
+\documentclass[12pt,a4paper,oneside]{report}
+
+%% ---------- Thông tin sinh viên: SỬA Ở ĐÂY ----------
+\newcommand{\TenDeTai}{EDUAGENT HUB: NỀN TẢNG ĐA TÁC TỬ AI\\CHO LỚP HỌC VỚI LỚP TIN CẬY}
+\newcommand{\SinhVien}{Họ và tên sinh viên}
+\newcommand{\MaSV}{MSSV}
+\newcommand{\Lop}{QH-20xx-I/CQ-I-ITx}
+\newcommand{\GVHD}{Học hàm, học vị, Họ tên giảng viên}
+\newcommand{\Nam}{2026}
+
+%% ---------- Font và tiếng Việt ----------
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T5]{fontenc}
+  \usepackage[utf8]{inputenc}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[vietnamese]{babel}
+
+%% ---------- Trang và khoảng cách ----------
+\usepackage[left=3cm,right=2cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{setspace}
+\setstretch{1.3}
+\usepackage{indentfirst}
+\setlength{\parindent}{1cm}
+\setlength{\parskip}{4pt}
+
+%% ---------- Gói thường dùng ----------
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[font=small,labelsep=colon]{caption}
+\usepackage{booktabs,tabularx,longtable,array,multirow}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+\usepackage[table]{xcolor}
+\usepackage{fancyvrb}
+\usepackage{newfloat}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
+\usepackage{hyperref}
+\hypersetup{hidelinks,unicode=true}
+\usepackage{url}
+
+%% ---------- Tên tiêu đề tiếng Việt ----------
+\addto\captionsvietnamese{%
+  \renewcommand{\contentsname}{Mục lục}%
+  \renewcommand{\listfigurename}{Danh sách hình vẽ}%
+  \renewcommand{\listtablename}{Danh sách bảng}%
+  \renewcommand{\bibname}{Tài liệu tham khảo}%
+  \renewcommand{\chaptername}{Chương}%
+  \renewcommand{\figurename}{Hình}%
+  \renewcommand{\tablename}{Bảng}%
+}
+
+%% ---------- Đoạn mã ----------
+\DeclareFloatingEnvironment[fileext=lol,placement=htbp]{codelisting}
+\providecommand{\codelistingname}{}
+\renewcommand{\codelistingname}{Đoạn mã}
+\fvset{frame=single,framesep=6pt,numbers=left,numbersep=6pt,fontsize=\small,rulecolor=\color{black!40}}
+
+%% ---------- Màu và kiểu khối cho sơ đồ TikZ ----------
+\definecolor{uetblue}{RGB}{0,74,135}
+\definecolor{boxblue}{RGB}{220,234,247}
+\definecolor{boxgreen}{RGB}{221,240,221}
+\definecolor{boxorange}{RGB}{253,235,208}
+\definecolor{boxred}{RGB}{248,218,218}
+\definecolor{boxgray}{RGB}{238,238,238}
+\tikzset{
+  blk/.style={draw,rounded corners=3pt,align=center,font=\small,minimum height=0.9cm,inner sep=4pt},
+  dec/.style={draw,diamond,aspect=2.2,align=center,font=\small,inner sep=1pt},
+  arr/.style={-{Stealth[length=2.5mm]},thick},
+  lbl/.style={font=\footnotesize,midway},
+  grp/.style={draw,dashed,rounded corners=5pt,inner sep=8pt},
+}
+
+%% ---------- Ảnh chụp màn hình: hiện khung chờ nếu chưa có tệp ----------
+%% Dùng: \anhchup{images/ten-tep.png}{Chú thích}{nhan}
+\newcommand{\anhchup}[3]{%
+  \begin{figure}[H]
+    \centering
+    \IfFileExists{#1}{%
+      \includegraphics[width=0.95\linewidth]{#1}%
+    }{%
+      \fbox{\parbox[c][6cm][c]{0.9\linewidth}{\centering\small
+        \textit{[Chèn ảnh chụp màn hình]}\\[4pt]\texttt{\detokenize{#1}}}}%
+    }
+    \caption{#2}
+    \label{#3}
+  \end{figure}%
+}
+
+\begin{document}
+
+%% =====================================================================
+%% TRANG BÌA
+%% =====================================================================
+\begin{titlepage}
+  \newgeometry{left=2.5cm,right=2.5cm,top=2cm,bottom=2cm}
+  \begin{tikzpicture}[remember picture,overlay]
+    \draw[line width=1.6pt]
+      ($(current page.north west)+(1.6cm,-1.6cm)$) rectangle ($(current page.south east)+(-1.6cm,1.6cm)$);
+    \draw[line width=0.5pt]
+      ($(current page.north west)+(1.75cm,-1.75cm)$) rectangle ($(current page.south east)+(-1.75cm,1.75cm)$);
+  \end{tikzpicture}
+  \begin{center}
+    \setstretch{1.2}
+    \vspace*{1.2cm}
+    {\large\bfseries ĐẠI HỌC QUỐC GIA HÀ NỘI\\TRƯỜNG ĐẠI HỌC CÔNG NGHỆ\par}
+    \vspace{1.4cm}
+    \IfFileExists{images/logo_uet.jpg}{\includegraphics[width=4.2cm]{images/logo_uet.jpg}}{}
+    \par\vspace{1.6cm}
+    {\large\bfseries BÁO CÁO DỰ ÁN CÔNG NGHỆ\par}
+    \vspace{0.2cm}
+    {\normalsize Ngành: Công nghệ thông tin\par}
+    \vspace{1.6cm}
+    {\large\bfseries \TenDeTai\par}
+    \vspace{2cm}
+    \begin{tabular}{@{}l@{\hspace{0.6cm}}l@{\hspace{0.4cm}}l@{}}
+      \textbf{Sinh viên thực hiện} & : & \SinhVien \\[3pt]
+      \textbf{Mã sinh viên}        & : & \MaSV \\[3pt]
+      \textbf{Lớp}                 & : & \Lop \\[3pt]
+      \textbf{Giảng viên hướng dẫn}& : & \GVHD \\
+    \end{tabular}
+    \vfill
+    {\bfseries HÀ NỘI -- \Nam\par}
+    \vspace*{1.2cm}
+  \end{center}
+  \restoregeometry
+\end{titlepage}
+
+%% =====================================================================
+%% PHẦN ĐẦU: MỤC LỤC, DANH SÁCH HÌNH, BẢNG
+%% =====================================================================
+\pagenumbering{roman}
+\setcounter{page}{1}
+\begin{spacing}{1.15}
+\tableofcontents
+\clearpage\phantomsection
+\addcontentsline{toc}{chapter}{Danh sách hình vẽ}
+\listoffigures
+\clearpage\phantomsection
+\addcontentsline{toc}{chapter}{Danh sách bảng}
+\listoftables
+\clearpage\phantomsection
+\addcontentsline{toc}{chapter}{Danh mục từ viết tắt}
+\input{chapters/viettat}
+\end{spacing}
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+%% =====================================================================
+%% NỘI DUNG
+%% =====================================================================
+\input{chapters/chuong1}
+\input{chapters/chuong2}
+\input{chapters/chuong3}
+\input{chapters/chuong4}
+\input{chapters/chuong5}
+
+%% =====================================================================
+%% TÀI LIỆU THAM KHẢO
+%% =====================================================================
+\clearpage\phantomsection
+\addcontentsline{toc}{chapter}{Tài liệu tham khảo}
+\input{chapters/tailieu}
+
+\end{document}

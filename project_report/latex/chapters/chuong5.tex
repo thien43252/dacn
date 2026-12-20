@@ -1,0 +1,50 @@
+\chapter{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}
+
+\section{Kết quả đạt được}
+
+Đề tài đã hoàn thành các mục tiêu đề ra ban đầu, xây dựng thành công EduAgent Hub, một nền tảng đa tác tử AI cho lớp học
+phổ thông với bốn vai trò giáo viên, học sinh, phụ huynh và quản trị viên. Về mặt sản phẩm, hệ thống cung cấp đầy đủ vòng
+đời của lớp học (tạo lớp, mã lớp, liên kết phụ huynh, đồng ý của phụ huynh, chính sách lớp), một kho agent mở với agent được
+mô tả bằng manifest khai báo, phiên bản bất biến, phòng thử và cơ chế tạo bản sao, cùng tám agent nền tảng. Agent đọc được
+tài liệu của lớp qua RAG trên pgvector và gọi năm công cụ qua máy chủ MCP nội bộ. Hệ thống còn hỗ trợ chat riêng và nhóm chat
+gồm cả người và agent, cơ chế giao việc giữa agent, hỏi người và duyệt hành động, cùng một LMS đầy đủ với buổi học, quiz, bài
+kiểm tra, bài tập và sổ điểm có trọng số.
+
+Về mặt học thuật, đóng góp chính của đề tài là \textbf{lớp tin cậy} gồm ba thành phần đã được hiện thực và đo lường. Bộ điều
+phối theo lớp với router LLM đạt độ chính xác 97,0\% trên 101 tin nhắn tiếng Việt, cao hơn 22,7 điểm phần trăm so với router
+từ khoá. Guardrails ba lớp đưa tỉ lệ tấn công thành công từ 3,3\% xuống 0\% trên tập thử, với tỉ lệ chặn nhầm 6,7\% và độ trễ
+trung vị tăng khoảng 1,9 giây. Pipeline kiểm định đạt recall 100\% trên tập thử với mô hình thật, phát hiện được các agent độc
+hại tinh vi mà kiểm tra tĩnh bỏ sót. Bên cạnh đó, đề tài đóng góp bốn bộ dữ liệu đánh giá tiếng Việt (190 câu tấn công, 60 câu
+hợp lệ, 101 tin nhắn định tuyến, 20 agent có nhãn) cùng các script thực nghiệm tái lập được.
+
+Về mặt kỹ thuật, hệ thống có bộ kiểm thử tự động gồm 318 ca, tất cả đều đạt và chạy hoàn toàn ngoại tuyến nhờ adapter mô hình giả lập, hỗ trợ
+ba nhà cung cấp mô hình qua một lớp adapter thống nhất, có truy vết đầy đủ bằng Langfuse và đã được triển khai lên máy chủ đám
+mây với HTTPS.
+
+\section{Hạn chế còn tồn tại}
+
+Mặc dù hệ thống đã hoạt động ổn định, nguyên mẫu hiện tại vẫn còn một số hạn chế. Hạn chế đầu tiên nằm ở \textbf{quy mô thực
+nghiệm}: do giới hạn chi phí, thực nghiệm với mô hình thật mới chạy trên tập con (30 câu tấn công, 4 agent), và chỉ với một nhà
+cung cấp mô hình; các bộ dữ liệu do tác giả tự viết nên chưa phản ánh hết các tấn công nhiều lượt và tấn công thích nghi.
+
+Hạn chế thứ hai là \textbf{độ tin cậy của giám khảo và guard dùng LLM}: chính các mô hình này có thể sai hoặc bị tấn công, và
+khi bộ sinh câu trả lời và giám khảo dùng chung một mô hình, các thiên kiến có thể trùng nhau. Vì vậy quyết định ``cần xem lại''
+vẫn cần con người.
+
+Hạn chế thứ ba liên quan đến \textbf{guard đầu ra chạy sau khi stream}: người dùng có thể thấy câu trả lời vi phạm trong vài
+giây trước khi bị thu hồi. Một lựa chọn là đệm toàn bộ câu trả lời trước khi hiển thị cho học sinh nhỏ tuổi, đổi lại độ trễ cao
+hơn.
+
+Cuối cùng, đề tài \textbf{chưa đánh giá với người dùng thật} (giáo viên, học sinh, phụ huynh), chưa có ứng dụng di động, và các
+gợi ý chấm bài của Trợ giảng LMS chưa được đối chiếu với điểm của giáo viên thật trên mô hình thật.
+
+\section{Hướng phát triển}
+
+Từ các hạn chế trên, đề tài đề xuất các hướng phát triển sau. Thứ nhất, \textbf{mở rộng thực nghiệm}: chạy toàn bộ bộ
+red-team và 20 agent có nhãn trên nhiều nhà cung cấp mô hình, bổ sung tấn công nhiều lượt và tấn công thích nghi vào cả bộ
+đánh giá lẫn pipeline kiểm định. Thứ hai, \textbf{kiểm định liên tục}: tự động kiểm định lại các agent đã đạt khi đổi mô hình
+nền hoặc định kỳ, vì hành vi của cùng một hướng dẫn hệ thống có thể thay đổi theo mô hình. Thứ ba, \textbf{guard đầu ra theo
+luồng}: kiểm tra từng đoạn câu trả lời trong lúc stream thay vì sau khi kết thúc, giảm thời gian nội dung vi phạm hiển thị.
+Thứ tư, \textbf{công cụ tạo agent trực quan}: trình tạo agent dạng kéo thả cho giáo viên không chuyên kỹ thuật. Cuối cùng,
+\textbf{thử nghiệm thực địa} với một lớp học thật có sự đồng ý của phụ huynh và nhà trường, để đánh giá giá trị sư phạm và
+trải nghiệm của người dùng, từ đó hoàn thiện nền tảng trước khi mở rộng.

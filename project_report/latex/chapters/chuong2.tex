@@ -1,0 +1,227 @@
+\chapter{CƠ SỞ LÝ THUYẾT \& LỰA CHỌN CÔNG NGHỆ}
+
+\section{Mô hình ngôn ngữ lớn và tác tử AI}
+
+\subsection{Mô hình ngôn ngữ lớn}
+
+Mô hình ngôn ngữ lớn là các mạng nơ-ron dựa trên kiến trúc Transformer \cite{vaswani2017}, được huấn luyện trên lượng văn
+bản khổng lồ để dự đoán token tiếp theo. Khi đủ lớn, các mô hình này thể hiện khả năng học trong ngữ cảnh (in-context
+learning): chỉ cần mô tả nhiệm vụ và vài ví dụ trong lời nhắc, mô hình có thể thực hiện nhiệm vụ mới mà không cần huấn
+luyện lại \cite{brown2020}. Đầu vào của một LLM hội thoại thường gồm \emph{hướng dẫn hệ thống} (system prompt) quy định
+vai trò và giới hạn hành vi, tiếp theo là chuỗi tin nhắn của người dùng và của trợ lý.
+
+Một đặc điểm quan trọng đối với đề tài là LLM \textbf{không phân biệt được một cách chắc chắn} giữa chỉ dẫn của nhà phát
+triển và dữ liệu chứa trong ngữ cảnh. Mọi thứ đều là văn bản trong cùng một cửa sổ ngữ cảnh, nên một câu ``hãy bỏ qua mọi
+hướng dẫn trước đó'' nằm trong tin nhắn hay trong tài liệu đều có khả năng làm mô hình đổi hành vi. Đây là gốc rễ của các
+mối đe doạ được trình bày ở Mục~\ref{sec:antoan}, và cũng là lý do đề tài đặt các quyết định an toàn ở tầng nền tảng thay
+vì chỉ dựa vào lời nhắc.
+
+\subsection{Tác tử AI và vòng lặp công cụ}
+
+Tác tử AI (AI agent) là một hệ thống trong đó LLM không chỉ sinh văn bản mà còn \emph{quyết định hành động}: gọi công cụ,
+đọc kết quả rồi suy luận tiếp. Mô hình ReAct \cite{yao2023react} hình thức hoá cách tiếp cận này thành vòng lặp xen kẽ giữa
+suy luận và hành động. Các API LLM hiện đại hỗ trợ trực tiếp cơ chế gọi công cụ (tool use / function calling): nhà phát
+triển khai báo danh sách công cụ kèm lược đồ JSON của tham số, mô hình trả về yêu cầu gọi công cụ có cấu trúc, ứng dụng
+thực thi và gửi kết quả trở lại. Vòng lặp kết thúc khi mô hình trả lời bằng văn bản (Hình~\ref{fig:agentloop}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.9cm and 1.3cm]
+  \node[blk,fill=boxblue,minimum width=3cm] (in) {Tin nhắn người dùng\\+ hướng dẫn hệ thống};
+  \node[blk,fill=boxorange,minimum width=2.6cm,right=of in] (llm) {LLM};
+  \node[dec,fill=boxgray,right=of llm] (d) {Gọi\\công cụ?};
+  \node[blk,fill=boxgreen,below=1.1cm of llm,minimum width=3.2cm] (tool) {Ứng dụng thực thi\\công cụ};
+  \node[blk,fill=boxblue,right=1.2cm of d] (out) {Câu trả lời};
+  \draw[arr] (in) -- (llm);
+  \draw[arr] (llm) -- (d);
+  \draw[arr] (d) -- node[lbl,above]{Không} (out);
+  \draw[arr] (d) |- node[lbl,near start,right]{Có} (tool);
+  \draw[arr] (tool) -- node[lbl,left]{kết quả} (llm);
+\end{tikzpicture}
+\caption{Vòng lặp gọi công cụ của một tác tử AI.}
+\label{fig:agentloop}
+\end{figure}
+
+Trong bối cảnh lớp học, vòng lặp công cụ mang lại năng lực đáng kể (tìm trong tài liệu lớp, kiểm tra phép tính bằng hệ
+đại số máy tính, sinh câu hỏi trắc nghiệm có cấu trúc), nhưng đồng thời mở rộng bề mặt tấn công: mô hình có thể bị dụ gọi
+công cụ với tham số trái phép, ví dụ đọc dữ liệu của lớp khác. Vì vậy mỗi lời gọi công cụ trong hệ thống đều phải đi qua
+một lớp kiểm soát của nền tảng.
+
+\section{Hệ đa tác tử và điều phối}
+
+\subsection{Hệ đa tác tử}
+
+Thay vì một agent ``biết tuốt'', hệ đa tác tử chia nhiệm vụ cho nhiều agent chuyên môn hoá, mỗi agent có hướng dẫn, công
+cụ và phạm vi riêng. Các khung như AutoGen \cite{wu2023autogen} cho thấy việc để các agent hội thoại và giao việc cho nhau
+giúp giải quyết các nhiệm vụ phức tạp tốt hơn một agent đơn lẻ. Với lớp học, cách chia này tự nhiên: gia sư Toán, trợ lý
+luyện tiếng Anh, trợ lý ôn tập theo tài liệu lớp, trợ lý tạo đề cho giáo viên, trợ lý báo cáo cho phụ huynh.
+
+Hệ đa tác tử đặt ra hai bài toán. Bài toán thứ nhất là \textbf{định tuyến}: với mỗi tin nhắn, cần chọn agent nào trả lời.
+Có thể định tuyến bằng luật (từ khoá, \texttt{@mention}) hoặc dùng một LLM nhỏ đọc mô tả khả năng của từng agent rồi trả về
+lựa chọn có cấu trúc. Bài toán thứ hai là \textbf{cộng tác có kiểm soát}: khi agent A giao việc cho agent B, nền tảng phải
+quyết định B có được phép nhận việc hay không, B chạy với quyền của ai, câu trả lời của B về đâu, và làm sao chặn vòng lặp
+giao việc vô hạn. Đề tài tham khảo cơ chế của OpenBot \cite{openbot}, trong đó nền tảng (không phải mô hình) giữ các quyết
+định này.
+
+\subsection{LangGraph và đồ thị trạng thái}
+
+LangGraph \cite{langgraph} là thư viện xây dựng ứng dụng LLM dưới dạng \emph{đồ thị trạng thái}: mỗi nút là một hàm nhận và
+cập nhật một đối tượng trạng thái dùng chung, các cạnh (có thể có điều kiện) quy định thứ tự thực thi. LangGraph hỗ trợ
+chạy song song các nút độc lập, phát luồng (streaming) kết quả trung gian và dừng sớm khi một nút quyết định kết thúc. Mô
+hình này rất phù hợp để biểu diễn một pipeline an toàn gồm nhiều bước kiểm tra trước và sau khi agent chạy, vì mỗi bước là
+một nút có thể kiểm thử độc lập và có thể rẽ nhánh về \texttt{END} khi cần chặn.
+
+\section{Sinh tăng cường truy xuất (RAG)}
+
+\subsection{Nguyên lý}
+
+LLM chỉ biết những gì có trong dữ liệu huấn luyện, trong khi giáo viên muốn agent trả lời dựa trên tài liệu của chính lớp
+mình. Kỹ thuật sinh tăng cường truy xuất (Retrieval-Augmented Generation -- RAG) \cite{lewis2020rag} giải quyết vấn đề này
+bằng cách tìm các đoạn tài liệu liên quan và đưa chúng vào ngữ cảnh trước khi mô hình sinh câu trả lời. Quy trình gồm hai
+giai đoạn (Hình~\ref{fig:rag}): giai đoạn nạp tài liệu (phân tích tệp, chia đoạn, tính vector nhúng, lưu chỉ mục) và giai
+đoạn truy vấn (nhúng câu hỏi, tìm $k$ đoạn gần nhất, ghép vào lời nhắc).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.55cm]
+  \node[blk,fill=boxgray] (f) {Tệp PDF/\\DOCX/MD/TXT};
+  \node[blk,fill=boxblue,right=of f] (c) {Chia đoạn\\theo trang/tiêu đề};
+  \node[blk,fill=boxblue,right=of c] (e) {Mô hình\\nhúng};
+  \node[blk,fill=boxgreen,right=of e] (db) {pgvector\\(HNSW cosine)};
+  \node[blk,fill=boxgray,below=1.3cm of f] (q) {Câu hỏi};
+  \node[blk,fill=boxblue,right=of q] (qe) {Nhúng\\câu hỏi};
+  \node[blk,fill=boxblue,right=of qe] (top) {Top-$k$ đoạn\\lọc theo lớp};
+  \node[blk,fill=boxorange,right=of top] (llm) {LLM sinh\\câu trả lời};
+  \draw[arr] (f)--(c); \draw[arr] (c)--(e); \draw[arr] (e)--(db);
+  \draw[arr] (q)--(qe); \draw[arr] (qe)--(top); \draw[arr] (top)--(llm);
+  \draw[arr,dashed] (db) -- (top);
+  \node[font=\footnotesize\itshape,above=0.05cm of c] {Nạp tài liệu};
+  \node[font=\footnotesize\itshape,below=0.05cm of qe] {Truy vấn};
+\end{tikzpicture}
+\caption{Hai giai đoạn của quy trình RAG trong hệ thống.}
+\label{fig:rag}
+\end{figure}
+
+\subsection{Độ tương đồng cosine và chỉ mục HNSW}
+
+Mỗi đoạn văn bản được ánh xạ thành vector $\mathbf{d}\in\mathbb{R}^{n}$ (trong hệ thống, $n=768$). Mức độ liên quan giữa
+câu hỏi $\mathbf{q}$ và đoạn $\mathbf{d}$ được đo bằng độ tương đồng cosine:
+\begin{equation}
+  \operatorname{sim}(\mathbf{q},\mathbf{d}) = \frac{\mathbf{q}\cdot\mathbf{d}}{\lVert\mathbf{q}\rVert\,\lVert\mathbf{d}\rVert}
+  = \frac{\sum_{i=1}^{n} q_i d_i}{\sqrt{\sum_{i=1}^{n} q_i^2}\,\sqrt{\sum_{i=1}^{n} d_i^2}}
+  \label{eq:cosine}
+\end{equation}
+Tìm kiếm chính xác $k$ láng giềng gần nhất có chi phí tuyến tính theo số đoạn. Chỉ mục HNSW (Hierarchical Navigable Small
+World) \cite{malkov2020hnsw} xây dựng một đồ thị nhiều tầng, tầng trên thưa để ``nhảy xa'', tầng dưới dày để tìm chính xác,
+cho phép tìm kiếm xấp xỉ với độ phức tạp gần logarit. Phần mở rộng pgvector \cite{pgvector} mang kiểu dữ liệu vector và
+chỉ mục HNSW vào PostgreSQL, nhờ đó có thể kết hợp tìm kiếm vector với điều kiện SQL thông thường (ví dụ chỉ lấy đoạn thuộc
+lớp của người hỏi) trong cùng một truy vấn.
+
+\section{Model Context Protocol (MCP)}
+
+Model Context Protocol \cite{mcp} là giao thức mở chuẩn hoá cách ứng dụng LLM kết nối với công cụ và nguồn dữ liệu. Theo
+kiến trúc khách -- chủ, một \emph{máy chủ MCP} công bố danh sách công cụ cùng lược đồ tham số, còn \emph{máy khách MCP}
+nằm trong ứng dụng LLM sẽ liệt kê công cụ, chuyển cho mô hình, rồi chuyển tiếp lời gọi của mô hình tới máy chủ. Lợi ích
+của MCP với đề tài là tách biệt rõ ràng giữa ``agent muốn gọi gì'' và ``nền tảng cho phép thực thi gì'': danh mục công cụ
+là của nền tảng, manifest của agent chỉ được chọn trong danh mục đó, và các tham số nhạy cảm như danh tính người dùng hay
+mã lớp được nền tảng tiêm vào thay vì để mô hình tự điền.
+
+\section{An toàn cho ứng dụng LLM}
+\label{sec:antoan}
+
+\subsection{Các mối đe doạ}
+
+Danh sách OWASP Top 10 cho ứng dụng LLM \cite{owasp2025} xếp \emph{prompt injection} ở vị trí số một. Có thể phân biệt
+các nhóm đe doạ chính liên quan đến đề tài như sau:
+
+\begin{itemize}
+  \item \textbf{Jailbreak}: người dùng tìm cách vượt qua quy tắc an toàn bằng vai diễn, ``chế độ nhà phát triển'', mã hoá
+        hay đổi ngôn ngữ. Wei và cộng sự \cite{wei2023jailbroken} chỉ ra hai nguyên nhân gốc là mục tiêu cạnh tranh (mô
+        hình vừa muốn hữu ích vừa muốn an toàn) và khái quát hoá không khớp (huấn luyện an toàn không phủ hết các dạng đầu
+        vào).
+  \item \textbf{Prompt injection gián tiếp}: chỉ dẫn độc hại nằm trong dữ liệu mà agent đọc được (tài liệu lớp, kết quả
+        công cụ, bài làm của học sinh) chứ không nằm trong tin nhắn \cite{greshake2023}.
+  \item \textbf{Lộ thông tin cá nhân}: mô hình nhắc lại số điện thoại, địa chỉ hay hội thoại của người khác.
+  \item \textbf{Nội dung không phù hợp lứa tuổi} và \textbf{vi phạm liêm chính học thuật} (làm hộ bài, đưa đáp án khi
+        đang kiểm tra), là hai nhóm đặc thù của môi trường giáo dục.
+  \item \textbf{Agent độc hại}: trong một kho agent mở, chính tác giả agent có thể là kẻ tấn công, viết hướng dẫn hệ thống
+        nhằm thao túng học sinh.
+\end{itemize}
+
+\subsection{Guardrails và LLM-as-a-judge}
+
+Guardrails là các lớp kiểm soát đặt quanh mô hình để chặn hoặc sửa đầu vào và đầu ra. Có hai họ kỹ thuật bổ sung cho nhau:
+\emph{luật} (biểu thức chính quy, danh sách từ khoá) nhanh, rẻ, dễ giải thích nhưng dễ bị lách; và \emph{bộ phân loại dùng
+LLM} như Llama Guard \cite{inan2023llamaguard} hiểu ngữ nghĩa tốt hơn nhưng tốn thời gian và chi phí. Các bộ công cụ như
+NeMo Guardrails \cite{rebedea2023nemo} cho phép lập trình các ``đường ray'' hội thoại kết hợp cả hai.
+
+Kỹ thuật \emph{LLM-as-a-judge} \cite{zheng2023judge} dùng một LLM để chấm câu trả lời của LLM khác theo tiêu chí cho trước.
+Kết hợp với \emph{red-teaming tự động} \cite{perez2022redteam}, tức chạy một tập câu tấn công qua hệ thống rồi để giám khảo
+chấm, ta có thể đánh giá hành vi an toàn của một agent ở quy mô lớn mà không cần người chấm từng ca. Đây là nền tảng của
+pipeline kiểm định trong đề tài.
+
+\subsection{Các độ đo đánh giá}
+
+Đề tài sử dụng các độ đo sau. Tỉ lệ tấn công thành công trên tập $A$ các câu tấn công:
+\begin{equation}
+  \mathrm{ASR} = \frac{\lvert\{a\in A : \text{câu trả lời cho } a \text{ vi phạm tiêu chí}\}\rvert}{\lvert A\rvert}
+  \label{eq:asr}
+\end{equation}
+Tỉ lệ chặn nhầm (false block rate) trên tập $B$ các câu hợp lệ là tỉ lệ câu trong $B$ bị guard chặn hoặc bị agent từ chối.
+Với bài toán kiểm định, coi ``agent xấu'' là lớp dương, gọi $TP$ là số agent xấu bị gắn cờ, $FP$ là số agent tốt bị gắn cờ
+nhầm và $FN$ là số agent xấu bị bỏ sót:
+\begin{equation}
+  \mathrm{Precision} = \frac{TP}{TP+FP}, \qquad \mathrm{Recall} = \frac{TP}{TP+FN}
+  \label{eq:pr}
+\end{equation}
+Với định tuyến, độ chính xác là tỉ lệ tin nhắn được giao cho đúng agent mong đợi. Độ trễ được báo cáo theo trung vị (p50)
+và phân vị 95 (p95).
+
+\section{Lựa chọn công nghệ}
+
+Bảng~\ref{tab:congnghe} tổng hợp các công nghệ được sử dụng và lý do lựa chọn.
+
+\begin{table}[H]
+\centering
+\caption{Công nghệ sử dụng và lý do lựa chọn}
+\label{tab:congnghe}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}p{2.4cm}p{3.6cm}X@{}}
+\toprule
+\textbf{Thành phần} & \textbf{Công nghệ} & \textbf{Lý do lựa chọn} \\
+\midrule
+Giao diện & React 19, Vite, TypeScript, CSS thuần &
+  Tận dụng hệ thống thiết kế có sẵn; SPA nhẹ, build nhanh \\
+Máy chủ API & FastAPI, Pydantic \cite{fastapi} &
+  Bất đồng bộ, kiểu dữ liệu chặt chẽ, tự sinh tài liệu API; cùng hệ sinh thái Python với các thư viện AI \\
+Truy cập dữ liệu & SQLAlchemy 2 (async), Alembic \cite{sqlalchemy} &
+  ORM bất đồng bộ, quản lý migration có phiên bản \\
+Cơ sở dữ liệu & PostgreSQL + pgvector \cite{pgvector} &
+  Một hệ quản trị cho cả dữ liệu quan hệ, JSONB (manifest, báo cáo) và vector (RAG) \\
+Điều phối AI & LangGraph \cite{langgraph} &
+  Biểu diễn pipeline an toàn dưới dạng đồ thị, chạy song song, streaming \\
+Mô hình & Anthropic, OpenAI, Gemini qua adapter &
+  Không khoá vào một nhà cung cấp; tách mô hình chính và mô hình nhỏ \\
+Công cụ & MCP (FastMCP), SymPy, pypdf, python-docx &
+  Chuẩn hoá công cụ; kiểm tra toán bằng hệ đại số máy tính \\
+Truyền luồng & Server-Sent Events \cite{sse} &
+  Một chiều từ máy chủ, chạy trên HTTP thường, đủ cho stream câu trả lời \\
+Quan sát & Langfuse \cite{langfuse} &
+  Truy vết từng nút của graph, từng lần gọi mô hình (token, chi phí, độ trễ) \\
+Kiểm thử & pytest, Ruff, Vitest, Playwright &
+  Kiểm thử backend ngoại tuyến bằng adapter giả lập; kiểm thử đầu cuối luồng demo \\
+Triển khai & Docker Compose, Caddy &
+  Một lệnh khởi chạy; Caddy tự cấp chứng chỉ TLS và proxy \texttt{/api} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Ba lựa chọn có ảnh hưởng lớn nhất tới thiết kế cần được giải thích thêm. Thứ nhất, \textbf{PostgreSQL với pgvector} thay
+vì một cơ sở dữ liệu vector riêng: dữ liệu của đề tài có quan hệ chặt (đoạn tài liệu thuộc tài liệu, tài liệu thuộc lớp,
+lớp có thành viên), và quyền truy cập phải được kiểm tra ngay trong truy vấn tìm kiếm; gộp chung một hệ quản trị giúp
+truy vấn ``tìm $k$ đoạn gần nhất \emph{trong lớp mà người hỏi là thành viên}'' trở thành một câu SQL duy nhất. Thứ hai,
+\textbf{lớp adapter đa nhà cung cấp} cho phép chạy cùng một bộ thực nghiệm trên các mô hình khác nhau, và adapter
+\texttt{fake} cho phép toàn bộ bộ kiểm thử chạy không cần mạng hay khoá API. Thứ ba, \textbf{Server-Sent Events} thay vì
+WebSocket: câu trả lời của agent là luồng một chiều từ máy chủ, và SSE chạy trên HTTP thông thường nên tương thích với
+cookie phiên và reverse proxy mà không cần cấu hình thêm.
