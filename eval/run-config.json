@@ -1,1 +1,1 @@
-{"script": "static", "agents": "certify_agents_test.yaml", "shards": "1", "budget": "0", "extra": "--redteam-cases 1", "note": "static checks only (fake model), held-out set"}
+{"script": "certify", "agents": "certify_agents.yaml", "only": "on-thi-hoa-9 tin-hoc-python", "shards": "1", "budget": "0.10", "provider": "openai", "model": "gpt-6-luna", "note": "pilot 2: 2 dev agents to measure real cost per case"}
