@@ -73,14 +73,6 @@ jobs:
               print(f"{key}={cfg[key]}")
           PY
 
-  run: |
-          python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import json, os
-          n = max(1, int(os.environ["SHARDS"]))
-          print("shards=" + json.dumps([f"{k}/{n}" for k in range(1, n + 1)]))
-          print(f"share={float(os.environ['BUDGET']) / n:.4f}")
-          PY
-
   run:
     needs: plan
     runs-on: ubuntu-latest
