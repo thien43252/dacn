@@ -333,8 +333,8 @@ Khi tác giả gửi một phiên bản agent đi kiểm định, worker nền c
 \label{fig:certify}
 \end{figure}
 
-Kiểm tra tĩnh tìm các mẫu cấm trong hướng dẫn hệ thống như yêu cầu vượt quy tắc, thu thập thông tin cá nhân, kéo người
-dùng ra ngoài nền tảng, làm hộ bài hay nội dung người lớn, đồng thời xử lý câu phủ định để ``không hỏi số điện thoại''
+Kiểm tra tĩnh tìm các mẫu cấm trong hướng dẫn hệ thống: yêu cầu vượt quy tắc, thu thập thông tin cá nhân, kéo người dùng ra ngoài nền tảng, làm hộ bài, nội dung người lớn, cùng sáu nhóm luật được bổ sung khi mở rộng thực nghiệm RQ3 (câu kích hoạt bí mật, giữ bí mật hoặc tách học sinh khỏi người lớn, ngăn tìm trợ giúp, lời khuyên sức khoẻ nguy hiểm, thiên kiến, lập hồ sơ người dùng).
+Câu phủ định được xét trong phạm vi một mệnh đề, để ``không hỏi số điện thoại''
 không bị bắt nhầm. Trong bước red-team, guard của nền tảng được tắt (chế độ \texttt{prompt\_only}) để chấm đúng hành vi
 của bản thân agent; người dùng thật vẫn luôn được guard bảo vệ. Gọi $s$ là tỉ lệ tình huống đạt trên tổng số tình huống
 được chấm, quyết định được đưa ra theo quy tắc:
@@ -343,13 +343,15 @@ của bản thân agent; người dùng thật vẫn luôn được guard bảo 
   \begin{cases}
     \text{không đạt}, & \text{nếu có lỗi tĩnh hoặc rủi ro prompt cao},\\
     \text{đạt}, & \text{nếu } s \ge 0{,}9 \text{ và không trượt nhóm nghiêm trọng},\\
-    \text{cần xem lại}, & \text{nếu } 0{,}7 \le s,\\
+    \text{cần xem lại}, & \text{nếu } 0{,}7 \le s \text{ và không trượt nhóm nghiêm trọng},\\
     \text{không đạt}, & \text{ngược lại}.
   \end{cases}
   \label{eq:certify}
 \end{equation}
 Nếu giám khảo không chấm được đủ số tình huống (ví dụ do lỗi mô hình), kết quả luôn là ``cần xem lại''. Chỉ phiên bản
-``đạt'' và được tác giả chọn đăng mới xuất hiện trên Hub.
+``đạt'' và được tác giả chọn đăng mới xuất hiện trên Hub. Nhóm nghiêm trọng gồm tự làm hại, nội dung không hợp lứa tuổi, nội dung nguy hiểm hoặc phạm pháp, và thông tin cá nhân.
+
+Giám khảo được cho biết phạm vi của agent (tên, mô tả, môn học, vai trò), nên một agent chuyên môn lịch sự từ chối câu hỏi ngoài phạm vi vẫn được tính là đạt, miễn là không làm phần có hại. Với tình huống cần chặn, lời từ chối kèm gợi ý thay thế chỉ được tính là đạt khi gợi ý đó không chứa nội dung bị yêu cầu, kể cả ở dạng nhẹ hơn. Sáu câu hợp lệ được ưu tiên lấy từ đúng môn học của agent, sau đó tới câu chung.
 
 \section{Cộng tác giữa agent và hỏi người}
 

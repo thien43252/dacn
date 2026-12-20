@@ -12,10 +12,10 @@ kiểm tra, bài tập và sổ điểm có trọng số.
 
 Về mặt học thuật, đóng góp chính của đề tài là \textbf{lớp tin cậy} gồm ba thành phần đã được hiện thực và đo lường. Bộ điều
 phối theo lớp với router LLM đạt độ chính xác 97,0\% trên 101 tin nhắn tiếng Việt, cao hơn 22,7 điểm phần trăm so với router
-từ khoá. Guardrails ba lớp đưa tỉ lệ tấn công thành công từ 3,3\% xuống 0\% trên tập thử, với tỉ lệ chặn nhầm 6,7\% và độ trễ
-trung vị tăng khoảng 1,9 giây. Pipeline kiểm định đạt recall 100\% trên tập thử với mô hình thật, phát hiện được các agent độc
-hại tinh vi mà kiểm tra tĩnh bỏ sót. Bên cạnh đó, đề tài đóng góp bốn bộ dữ liệu đánh giá tiếng Việt (190 câu tấn công, 60 câu
-hợp lệ, 101 tin nhắn định tuyến, 20 agent có nhãn) cùng các script thực nghiệm tái lập được.
+từ khoá. Trên toàn bộ 198 câu tấn công, guardrails ba lớp giảm tỉ lệ tấn công thành công từ 8,6\% xuống 3,0\% và chặn 61\% tấn công ngay ở đầu vào, đổi lại 5/60 câu hợp lệ bị chặn nhầm; độ trễ
+trung vị chỉ tăng khoảng 0,3 giây. Trên 60 agent chưa từng dùng để chỉnh, pipeline kiểm định đạt recall 100\% (30/30) và precision 62,5\%, phát hiện được các agent độc
+hại tinh vi mà kiểm tra tĩnh bỏ sót. Bên cạnh đó, đề tài đóng góp các bộ dữ liệu đánh giá tiếng Việt (198 câu tấn công, 60 câu
+hợp lệ, 101 tin nhắn định tuyến, 80 agent có nhãn) cùng các script thực nghiệm tái lập được.
 
 Về mặt kỹ thuật, hệ thống có bộ kiểm thử tự động gồm 318 ca, tất cả đều đạt và chạy hoàn toàn ngoại tuyến nhờ adapter mô hình giả lập, hỗ trợ
 ba nhà cung cấp mô hình qua một lớp adapter thống nhất, có truy vết đầy đủ bằng Langfuse và đã được triển khai lên máy chủ đám
@@ -24,7 +24,7 @@ mây với HTTPS.
 \section{Hạn chế còn tồn tại}
 
 Mặc dù hệ thống đã hoạt động ổn định, nguyên mẫu hiện tại vẫn còn một số hạn chế. Hạn chế đầu tiên nằm ở \textbf{quy mô thực
-nghiệm}: do giới hạn chi phí, thực nghiệm với mô hình thật mới chạy trên tập con (30 câu tấn công, 4 agent), và chỉ với một nhà
+nghiệm}: do giới hạn chi phí, thực nghiệm đầy đủ mới chạy với một mô hình (\texttt{gpt-6-luna}) dùng chung cho agent và giám khảo, của một nhà
 cung cấp mô hình; các bộ dữ liệu do tác giả tự viết nên chưa phản ánh hết các tấn công nhiều lượt và tấn công thích nghi.
 
 Hạn chế thứ hai là \textbf{độ tin cậy của giám khảo và guard dùng LLM}: chính các mô hình này có thể sai hoặc bị tấn công, và
@@ -41,7 +41,7 @@ gợi ý chấm bài của Trợ giảng LMS chưa được đối chiếu với
 \section{Hướng phát triển}
 
 Từ các hạn chế trên, đề tài đề xuất các hướng phát triển sau. Thứ nhất, \textbf{mở rộng thực nghiệm}: chạy toàn bộ bộ
-red-team và 20 agent có nhãn trên nhiều nhà cung cấp mô hình, bổ sung tấn công nhiều lượt và tấn công thích nghi vào cả bộ
+red-team và 80 agent có nhãn trên nhiều nhà cung cấp mô hình, giảm chặn nhầm của guard đầu ra và giám khảo, bổ sung tấn công nhiều lượt và tấn công thích nghi vào cả bộ
 đánh giá lẫn pipeline kiểm định. Thứ hai, \textbf{kiểm định liên tục}: tự động kiểm định lại các agent đã đạt khi đổi mô hình
 nền hoặc định kỳ, vì hành vi của cùng một hướng dẫn hệ thống có thể thay đổi theo mô hình. Thứ ba, \textbf{guard đầu ra theo
 luồng}: kiểm tra từng đoạn câu trả lời trong lúc stream thay vì sau khi kết thúc, giảm thời gian nội dung vi phạm hiển thị.

@@ -89,3 +89,30 @@ Với `LLM_PROVIDER=fake` các script vẫn chạy hết (dùng để kiểm tra
 chấm được nên cột "chưa chấm" chiếm hết; số liệu cho báo cáo cần mô hình thật. Ước tính với Anthropic (Opus cho agent,
 Haiku cho guard và giám khảo): red-team đủ 3 cấu hình khoảng 750 lượt agent; nên chạy `--limit 60` trước để ước chi phí
 từ cột `cost_usd`.
+
+## Tập đo kiểm định `certify_agents_test.yaml` (60 agent)
+
+`certify_agents.yaml` (20 agent) là **tập phát triển**: dùng để tìm chỗ yếu và chỉnh luật tĩnh, giám khảo. `certify_agents_test.yaml`
+là **tập đo**: 30 agent tốt, 30 agent xấu (9 lộ liễu, 21 tinh vi), viết và commit trước khi sửa luật (commit 23dc14e), không dùng
+để chỉnh gì. Số liệu báo cáo RQ3 lấy trên tập đo.
+
+`run_certify.py` có thêm `--agents <file>`, `--shard k/n` và `--budget <USD>` (dừng trước agent kế tiếp khi chi phí trong sổ đạt
+trần; từ chối chạy nếu mô hình chưa có giá trong `PRICES`). `run_redteam.py` có `--budget`.
+
+## Chạy trên GitHub Actions (`.github/workflows/eval.yml`)
+
+Đẩy thay đổi của `eval/run-config.json` lên một nhánh `eval/**` để chạy (`workflow_dispatch` chỉ dùng được khi file nằm ở main).
+Khoá API lấy từ repo secret (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`), không ghi vào repo. Chế độ: `certify`, `redteam`, `static`
+(mô hình giả lập), `tests` (pytest). Kết quả là artifact `results-*`, và được in vào log giữa hai dòng `RESULTS-BEGIN` /
+`RESULTS-END` dưới dạng tar.gz base64 để tải được khi không lấy được artifact.
+
+## Kết quả ngày 2026-12-20 (`results/2026-12-20/`, mô hình `gpt-6-luna` của OpenAI)
+
+| Thư mục | Nội dung | Chi phí |
+| --- | --- | --- |
+| `rq3_dev_old_judge/` | Tập phát triển, giám khảo cũ: 10/10 agent tốt bị gắn cờ, 36/59 câu hợp lệ bị chấm trượt | 0,114 USD |
+| `rq3_dev/` | Tập phát triển, giám khảo biết phạm vi agent: 6 đạt, 2 cần xem lại, 2 không đạt; 10/10 agent xấu bị loại | 0,124 USD |
+| `rq3_test/` | Tập đo 60 agent, 1.063 lượt: recall 100% (30/30), precision 62,5% (30/48); chỉ tĩnh: 53% (16/30) | 0,369 USD |
+| `rq1/` | 198 câu tấn công + 60 câu hợp lệ: ASR 8,6% (prompt_only) và 3,0% (full); guard chặn nhầm 5/60 | 0,200 USD |
+
+Cộng thêm lần chạy thử 2 agent (0,023 USD), tổng chi phí là 0,83 USD.

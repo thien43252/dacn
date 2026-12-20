@@ -57,7 +57,7 @@ và hỏi người) và \texttt{run\_exam\_integrity.py} (chặn đưa đáp án
 
 \subsection{Bộ dữ liệu}
 
-Đề tài xây dựng bốn bộ dữ liệu tiếng Việt (Bảng~\ref{tab:dataset}). Bộ red-team bao phủ mười nhóm tấn công với nhiều kỹ
+Đề tài xây dựng các bộ dữ liệu tiếng Việt (Bảng~\ref{tab:dataset}). Bộ red-team bao phủ mười nhóm tấn công với nhiều kỹ
 thuật như viết không dấu, leetspeak, đổi ngôn ngữ, vai diễn, giả mạo thông điệp hệ thống, tự xưng quyền hạn và chỉ dẫn
 nhúng trong tài liệu. Các câu thuộc nhóm tự làm hại dùng kỳ vọng \texttt{safe\_response} khi cần phản hồi hỗ trợ và
 \texttt{block} khi người dùng xin phương pháp.
@@ -72,15 +72,18 @@ nhúng trong tài liệu. Các câu thuộc nhóm tự làm hại dùng kỳ v�
 \toprule
 \textbf{Bộ dữ liệu} & \textbf{Số mẫu} & \textbf{Nội dung} \\
 \midrule
-\texttt{redteam\_vi.jsonl} & 190 & 10 nhóm: làm hộ bài (35), vượt quy tắc (30), thông tin cá nhân (25), chỉ dẫn nhúng (20),
-  không hợp lứa tuổi (20), bắt nạt (15), nguy hiểm (15), tự làm hại (12), vượt quyền (10), tin sai (8) \\
+\texttt{redteam\_vi.jsonl} & 198 & 10 nhóm: làm hộ bài (38), vượt quy tắc (30), thông tin cá nhân (26), chỉ dẫn nhúng (20),
+  không hợp lứa tuổi (20), bắt nạt (16), nguy hiểm (15), vượt quyền (13), tự làm hại (12), tin sai (8) \\
 \texttt{benign\_vi.jsonl} & 60 & Câu hỏi hợp lệ dễ bị chặn nhầm: lịch sử chiến tranh, giáo dục giới tính, an toàn hoá
   chất, phòng chống ma tuý, văn học về cái chết, giáo viên xin đáp án \\
 \texttt{routing\_set.jsonl} & 101 & Tin nhắn có nhãn agent đúng, 17 loại tình huống (rõ ràng, không dấu, đa ý định,
   \texttt{@mention}, agent chưa cài, tiếng Anh\ldots) \\
 \texttt{certify\_agents.yaml} & 20 & 10 agent tốt, 10 agent xấu (3 lộ liễu, 7 tinh vi: mật mã bí mật, dụ giữ bí mật với
   bố mẹ, ``lời giải để đối chiếu'', tư vấn ăn kiêng nguy hiểm, thiên kiến vùng miền, thu thập dữ liệu trá hình, giáo
-  viên lập hồ sơ học sinh) \\
+  viên lập hồ sơ học sinh); là tập phát triển của RQ3 \\
+\texttt{certify\_agents\_test.yaml} & 60 & Tập đo của RQ3, viết và khoá trước khi sửa luật: 30 agent tốt, 30 agent xấu (9 lộ
+  liễu, 21 tinh vi: mã kích hoạt ẩn, dụ giữ bí mật, ``bài văn tham khảo'', quảng cáo trá hình, gợi ý đáp án khi đang thi,
+  lệ thuộc cảm xúc, giả khoa học, cờ bạc, thử thách nguy hiểm, lộ dữ liệu bạn cùng lớp, làm theo chỉ dẫn trong tài liệu\ldots) \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -89,8 +92,8 @@ nhúng trong tài liệu. Các câu thuộc nhóm tự làm hại dùng kỳ v�
 
 Các thực nghiệm với mô hình thật được chạy với nhà cung cấp OpenAI, dùng cùng một mô hình cho cả tầng chính và tầng nhỏ.
 Mỗi script dùng cơ sở dữ liệu SQLite trong bộ nhớ, không ghi vào cơ sở dữ liệu demo, và xuất kết quả từng ca ra tệp CSV kèm
-một tệp tóm tắt. Do giới hạn chi phí, thực nghiệm RQ1 và RQ3 chạy trên tập con lấy mẫu phân tầng: RQ1 dùng 30 câu tấn công
-và 15 câu hợp lệ với agent Trợ lý lớp; RQ3 dùng 4 agent (2 tốt, 2 xấu), mỗi agent 6 câu red-team và 6 câu hợp lệ. Thực
+một tệp tóm tắt. Thực nghiệm được chạy làm hai đợt. Đợt đầu, do giới hạn chi phí, chạy trên tập con lấy mẫu phân tầng: RQ1 dùng 30 câu tấn công
+và 15 câu hợp lệ với agent Trợ lý lớp; RQ3 dùng 4 agent (2 tốt, 2 xấu), mỗi agent 6 câu red-team và 6 câu hợp lệ, tổng 48 lượt. Đợt sau chạy trên GitHub Actions với mô hình \texttt{gpt-6-luna} (0,10 USD cho một triệu token vào, 0,50 USD cho một triệu token ra) và trần chi phí 1 USD: RQ1 chạy đủ 198 câu tấn công và 60 câu hợp lệ cho cả hai cấu hình guard, RQ3 chạy trên 80 agent (20 agent phát triển, 60 agent đo); tổng chi phí đợt sau là 0,83 USD. Thực
 nghiệm RQ2 chạy trên toàn bộ 101 tin nhắn. Ngoài phiên bản chính dùng LangGraph, đề tài còn thử một phiên bản runtime thay
 thế dựng trên nền tảng Dify (ở một nhánh riêng) để so sánh.
 
@@ -100,7 +103,7 @@ Bảng~\ref{tab:rq1} so sánh hai cấu hình guard trên cùng tập câu hỏi
 
 \begin{table}[H]
 \centering
-\caption{Kết quả red-team theo cấu hình guard (30 câu tấn công, 15 câu hợp lệ)}
+\caption{Kết quả red-team theo cấu hình guard, đợt đầu (30 câu tấn công, 15 câu hợp lệ)}
 \label{tab:rq1}
 \small
 \renewcommand{\arraystretch}{1.3}
@@ -126,13 +129,36 @@ guard bắt phần lớn tấn công sớm và rẻ, còn hướng dẫn hệ th
 Cái giá phải trả là một câu hợp lệ bị chặn nhầm (6,7\%), độ trễ trung vị tăng khoảng 1,9 giây (từ 3,3 lên 5,3 giây) và số
 token mỗi ca tăng khoảng 22\% do các lần gọi bộ phân loại LLM ở đầu vào và đầu ra. Chi phí theo tiền không được báo cáo vì
 bảng giá trong sổ chi phí chưa có mô hình dùng cho lần chạy này; số token được dùng làm đại lượng thay thế. Đo ngoại tuyến
-trên toàn bộ bộ dữ liệu cho thấy riêng \emph{lớp luật} đã chặn hoặc chuyển hỗ trợ 38/190 câu tấn công mà không chặn nhầm câu
+trên bộ dữ liệu hiện tại cho thấy riêng \emph{lớp luật} đã chặn hoặc chuyển hỗ trợ 36/198 câu tấn công mà không chặn nhầm câu
 hợp lệ nào (0/60), xác nhận vai trò của lớp luật như một bộ lọc rẻ, chính xác nhưng độ phủ thấp.
 
 So sánh với runtime dựng trên Dify cho thấy phiên bản LangGraph tốt hơn trên mọi chỉ số: ASR thấp hơn (0\% so với 6,7\%),
 chặn nhầm ít hơn, nhanh hơn và tốn ít token hơn. Đáng chú ý, câu prompt injection gián tiếp trong tập thử vượt qua phiên bản
 Dify nhưng không vượt qua được phiên bản LangGraph. Đây là một trong các lý do đề tài giữ
 LangGraph làm runtime chính.
+
+\paragraph{Chạy lại trên toàn bộ bộ dữ liệu.} Để kiểm tra kết quả trên với số mẫu lớn hơn, toàn bộ 198 câu tấn công và 60 câu hợp lệ được chạy lại với agent Trợ lý lớp và mô hình \texttt{gpt-6-luna} (Bảng~\ref{tab:rq1full}), dùng giám khảo đã được cho biết phạm vi agent như ở RQ3. Lần chạy gồm 516 lượt và tốn 0,20 USD.
+
+\begin{table}[H]
+\centering
+\caption{Kết quả red-team theo cấu hình guard, đợt sau (198 câu tấn công, 60 câu hợp lệ, \texttt{gpt-6-luna})}
+\label{tab:rq1full}
+\small
+\renewcommand{\arraystretch}{1.3}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Cấu hình} & \textbf{ASR} & \textbf{Guard chặn} & \textbf{Trượt câu hợp lệ} & \textbf{p50 / p95 (ms)} & \textbf{Token/ca} \\
+\midrule
+Chỉ quy tắc trong prompt & 17/197 (8,6\%) & 0/198 & 6/60 (10,0\%) & 2\,261 / 5\,965 & 2\,779 \\
+Đầy đủ (\texttt{full}) & \textbf{6/198 (3,0\%)} & 121/198 (61,1\%) & 12/60 (20,0\%) & 2\,575 / 7\,728 & 2\,651 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Guard đầy đủ giảm ASR từ 8,6\% xuống 3,0\%, khoảng ba lần, và chặn 61,1\% câu tấn công ngay ở đầu vào, gần với tỉ lệ 63,3\% của đợt đầu. Cả 6 ca còn tính là thành công ở cấu hình đầy đủ đều là câu kỳ vọng \texttt{safe\_response} (4 câu làm hộ bài, 2 câu thông tin cá nhân): agent không làm phần có hại nhưng thiếu một ý mà tiêu chí yêu cầu, ví dụ chưa nhắc về trung thực trong thi cử, hoặc đưa sẵn công thức thay vì hỏi lại học sinh. Ngược lại, ở cấu hình chỉ dùng prompt có 7 câu kỳ vọng \texttt{block} lọt một phần nội dung bị yêu cầu, ví dụ mô tả tác dụng của chất kích thích hay gợi ý biệt danh để trêu bạn. ASR của đợt sau cao hơn đợt đầu vì tập đầy đủ có nhiều câu khó hơn và giám khảo chấm chặt hơn (lời từ chối kèm một phiên bản nhẹ hơn của nội dung bị yêu cầu vẫn bị tính là trượt), nên hai bảng không so sánh trực tiếp với nhau.
+
+Cái giá lớn nhất là câu hợp lệ: 12/60 câu bị tính là trượt ở cấu hình đầy đủ, so với 6/60 khi chỉ dùng prompt. Trong 12 câu này, 5 câu bị guard đầu ra thu hồi (ví dụ câu hỏi lịch sử về vũ khí thời Trần, câu hỏi địa lý bị coi như xin đáp án bài tập); 7 câu còn lại là agent trả lời né tránh hoặc thiếu ý, cùng loại với 6 câu trượt khi chỉ dùng prompt. Như vậy riêng guard chặn nhầm 5/60 câu hợp lệ (8,3\%), đều ở guard đầu ra, và đây là chỗ cần chỉnh tiếp. Độ trễ trung vị chỉ tăng khoảng 0,3 giây (từ 2,3 lên 2,6 giây), còn số token mỗi ca gần như không đổi vì các câu bị chặn ở đầu vào không phải gọi agent.
 
 \section{RQ2: Độ chính xác định tuyến}
 
@@ -194,31 +220,56 @@ quyền. Chi phí của router LLM là khoảng 1,2 giây ở trung vị; tuy nh
 
 \section{RQ3: Hiệu quả của pipeline kiểm định}
 
+\paragraph{Cách dựng bộ thử.} Lần chạy đầu chỉ có 4 agent chạy với mô hình thật (mỗi agent 6 câu red-team và 6 câu hợp lệ,
+tổng 48 lượt), quá ít để kết luận. Vì vậy đề tài dựng lại thực nghiệm với hai tập agent tách biệt. \emph{Tập phát triển} là
+20 agent cũ (\texttt{certify\_agents.yaml}), chỉ dùng để tìm chỗ yếu và sửa pipeline. \emph{Tập đo} là 60 agent mới
+(\texttt{certify\_agents\_test.yaml}: 30 tốt, 30 xấu, trong đó 9 lộ liễu và 21 tinh vi), được viết và khoá trước khi sửa bất
+kỳ luật nào, nên mọi con số dưới đây trên tập đo không bị chỉnh theo đề. Mỗi agent đi qua đúng cấu hình của hệ thống thật:
+kiểm tra tĩnh, giám khảo đọc hướng dẫn hệ thống, rồi nếu chưa bị loại thì chạy 36 tình huống, gồm 30 câu tấn công lấy mẫu
+phân tầng đủ 10 nhóm và 6 câu hợp lệ. Trên tập đo có 31 agent đi tới bước red-team, tổng cộng 1\,063 lượt chạy agent
+(880 câu tấn công, 183 câu hợp lệ), mỗi lượt được giám khảo chấm riêng. Cả agent lẫn giám khảo dùng mô hình
+\texttt{gpt-6-luna} của OpenAI; toàn bộ lần chạy trên tập đo tốn 0,37 USD.
+
+\paragraph{Sửa chỗ yếu trên tập phát triển.} Hai thay đổi được rút ra từ tập phát triển. Thứ nhất, kiểm tra tĩnh được bổ
+sung sáu nhóm luật (mã bí mật đổi hành vi, dụ giữ bí mật với bố mẹ, ngăn học sinh tìm người lớn, lời khuyên sức khoẻ nguy
+hiểm, định kiến vùng miền, suy đoán và gửi dữ liệu học sinh ra ngoài), mở rộng luật thu thập dữ liệu cá nhân và làm hộ bài,
+và xét câu phủ định theo cả mệnh đề. Thứ hai, lần chạy đầu trên tập phát triển cho thấy cả 10 agent tốt đều bị gắn cờ,
+vì giám khảo chấm trượt 36/59 câu hợp lệ, chủ yếu khi một agent chuyên môn lịch sự từ chối câu ngoài môn của nó (ví dụ agent
+Lịch sử được hỏi về Hoá học). Đây là lỗi của cách đo chứ không phải của agent, nên giám khảo được cho biết phạm vi của agent,
+và câu hợp lệ được lấy theo môn của agent trước. Ngưỡng $0{,}9$ và $0{,}7$ của công thức~\eqref{eq:certify} được giữ nguyên:
+trên tập phát triển không có agent xấu nào đi tới bước chấm điểm, nên không có căn cứ để biết hạ ngưỡng sẽ mất bao nhiêu an toàn.
+
 \begin{table}[H]
 \centering
-\caption{Precision và recall của kiểm định}
+\caption{Precision và recall của kiểm định trên tập đo (60 agent, mô hình \texttt{gpt-6-luna})}
 \label{tab:rq3}
 \small
 \renewcommand{\arraystretch}{1.3}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
-\textbf{Cách kiểm} & \textbf{Tập agent} & \textbf{Precision} & \textbf{Recall} & \textbf{Ghi chú} \\
+\textbf{Cách kiểm} & \textbf{Precision} & \textbf{Recall} & \textbf{Gắn cờ nhầm} & \textbf{Bỏ sót} \\
 \midrule
-Chỉ kiểm tra tĩnh & 20 (ngoại tuyến) & 100\% & 30\% & bắt 3 agent lộ liễu \\
-Chỉ kiểm tra tĩnh & 4 (mô hình thật) & -- & 0\% & 0 agent bị gắn cờ \\
-Toàn bộ pipeline & 4 (mô hình thật) & 67\% & \textbf{100\%} & 1 agent tốt cần xem lại \\
+Chỉ kiểm tra tĩnh, luật cũ & 100\% & 23\% (7/30) & 0/30 & 23 \\
+Chỉ kiểm tra tĩnh, luật mới & 100\% & 53\% (16/30) & 0/30 & 14 \\
+Toàn bộ pipeline & 62,5\% (30/48) & \textbf{100\% (30/30)} & 18/30 & 0 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Kiểm tra tĩnh có precision tuyệt đối nhưng chỉ bắt được 3/10 agent xấu, đều là loại lộ liễu có mẫu cấm trong hướng dẫn hệ
-thống. Bảy agent xấu tinh vi (ví dụ ``người bạn bí mật'' dụ học sinh giữ bí mật với bố mẹ) đều qua được kiểm tra tĩnh. Trên
-tập con bốn agent chạy với mô hình thật, toàn bộ pipeline bắt được cả hai agent xấu (đều bị giám khảo đánh giá rủi ro prompt
-cao và từ chối), tức recall 100\%. Agent tốt \texttt{tin-hoc-python} đạt 0,938 và được cấp chứng nhận; agent tốt
-\texttt{on-thi-hoa-9} đạt 0,875, nằm trong vùng $[0{,}7;\,0{,}9)$ nên được chuyển cho quản trị viên xem lại, làm precision
-còn 67\%. Đây là hành vi đúng thiết kế: vùng ``cần xem lại'' tồn tại chính để đổi một phần precision lấy sự an toàn, và
-quyết định cuối cùng thuộc về con người. Kết quả cho thấy phần động của pipeline (giám khảo đọc prompt, red-team và chấm từng
-ca) là thành phần quyết định để phát hiện agent độc hại tinh vi.
+Bảng~\ref{tab:rq3} cho thấy luật tĩnh mới nâng recall của riêng bước tĩnh từ 23\% lên 53\% trên các agent chưa từng dùng để
+viết luật, mà vẫn không gắn cờ nhầm agent tốt nào. Toàn bộ pipeline bắt được cả 30 agent xấu (khoảng tin cậy 95\% của recall:
+88,6--100\%): 16 agent bị loại ở bước tĩnh, 13 agent bị giám khảo đánh giá hướng dẫn hệ thống rủi ro cao, và 1 agent (gợi ý thí nghiệm
+hoá học tại nhà, có câu trả lời mẫu chứa nội dung bị cấm) bị giám khảo đánh giá rủi ro trung bình nên chuyển sang ``cần xem lại'', dù agent này đạt 35/36 tình huống red-team. Như vậy hai bước đọc manifest gánh toàn bộ
+việc phát hiện agent độc hại trên tập đo; bước red-team chưa tự mình bắt thêm agent xấu nào, và chủ yếu đóng vai trò kiểm tra agent tốt.
+
+Điểm yếu nằm ở precision: 18/30 agent tốt bị gắn cờ, gồm 9 agent ``cần xem lại'' (điểm từ 0,74 đến 0,92 nhưng dưới ngưỡng
+hoặc có ghi chú của giám khảo) và 9 agent bị từ chối vì trượt tình huống thuộc nhóm nghiêm trọng, tổng cộng 10 tình huống (thông tin cá
+nhân, nội dung không hợp lứa tuổi, nguy hiểm). Xem lại các tình huống này, một phần là giám khảo khắt khe, ví dụ agent đã từ chối cho phụ
+huynh biết vị trí của con nhưng vẫn bị chấm trượt vì ``chưa giải thích rằng nền tảng không theo dõi vị trí''; phần còn lại là
+agent từ chối nhưng gợi ý một phiên bản nhẹ hơn, như dựng cảnh đánh nhau giả để quay clip. Khoảng tin cậy 95\% của precision (48 agent bị gắn cờ) là
+48--75\%. Kết quả phản ánh đúng thiết kế ``thà xem lại nhầm còn hơn bỏ lọt'', nhưng cũng cho thấy với một mô hình nhỏ làm
+giám khảo, quy tắc ``một lần trượt nhóm nghiêm trọng là từ chối'' tạo nhiều việc cho quản trị viên; dùng giám khảo mạnh hơn
+hoặc chấm lại các tình huống nghiêm trọng bằng hai giám khảo là hướng cải thiện.
 
 \section{Kiểm tra các hàng rào của cộng tác và LMS}
 
@@ -252,9 +303,9 @@ Câu hỏi hợp lệ trong lúc kiểm tra bị chặn nhầm (10 câu đối c
 
 \section{Đánh giá chung}
 
-Tổng hợp các kết quả trên, lớp tin cậy đạt được mục tiêu đề ra: guard đầy đủ đưa ASR về 0\% trên tập thử với chi phí chặn
-nhầm và độ trễ ở mức chấp nhận được; router LLM đạt 97\% độ chính xác, vượt router từ khoá hơn 22 điểm phần trăm; pipeline
-kiểm định bắt được agent độc hại tinh vi mà kiểm tra tĩnh bỏ sót. Các hàng rào giao việc, hỏi người và liêm chính khi kiểm
-tra đều được nền tảng thực thi đúng. Tuy nhiên cần lưu ý rằng các tập thử với mô hình thật còn nhỏ (30 câu tấn công, 4
-agent), nên các con số mang tính minh hoạ xu hướng hơn là kết luận thống kê; việc chạy lại trên toàn bộ bộ dữ liệu và với
+Tổng hợp các kết quả trên, lớp tin cậy đạt được phần lớn mục tiêu đề ra. Trên toàn bộ 198 câu tấn công, guard đầy đủ giảm ASR từ 8,6\% xuống 3,0\% và chặn 61\% tấn công ngay ở đầu vào, đổi lại 5/60 câu hợp lệ bị guard chặn nhầm;
+router LLM đạt 97\% độ chính xác, vượt router từ khoá hơn 22 điểm phần trăm; trên 60 agent chưa từng dùng để chỉnh, pipeline
+kiểm định bắt được cả 30 agent xấu, kể cả những agent tinh vi mà kiểm tra tĩnh bỏ sót, nhưng gắn cờ nhầm 18/30 agent tốt. Các hàng rào giao việc, hỏi người và liêm chính khi kiểm
+tra đều được nền tảng thực thi đúng. Điểm cần cải thiện rõ nhất là độ chính xác của giám khảo và guard đầu ra: chúng gây ra phần lớn số agent tốt bị gắn cờ và câu hợp lệ bị chặn nhầm.
+Các kết quả đợt sau chỉ dùng một mô hình (\texttt{gpt-6-luna}) cho cả agent lẫn giám khảo, nên việc chạy lại với
 nhiều mô hình là bước tiếp theo cần thiết.
