@@ -1,0 +1,110 @@
+# Runs the experiment scripts in eval/ on demand (Actions > "Thực nghiệm (eval)" > Run workflow).
+# The OpenAI key comes from the repository secret OPENAI_API_KEY; it is never printed or written to results.
+# Each shard stops itself once its share of the budget is spent (--budget), so a run costs at most "budget" USD.
+name: Thực nghiệm (eval)
+
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: "certify (RQ3) hoặc redteam (RQ1) hoặc static (chỉ kiểm tra tĩnh, không tốn tiền)"
+        required: true
+        default: certify
+        type: choice
+        options: [certify, redteam, static]
+      agents:
+        description: "File agent trong eval/ (certify)"
+        default: certify_agents_test.yaml
+      only:
+        description: "Chỉ chạy các slug này, cách nhau bằng dấu cách (để trống = tất cả)"
+        default: ""
+      shards:
+        description: "Số job chạy song song (certify)"
+        default: "1"
+      budget:
+        description: "Tổng ngân sách USD cho lần chạy, chia đều cho các job"
+        default: "0.10"
+      provider:
+        description: "LLM_PROVIDER"
+        default: openai
+      model:
+        description: "Tên mô hình cho cả tầng chính và tầng nhỏ"
+        default: gpt-6-luna
+      extra:
+        description: "Tham số thêm cho script, ví dụ --modes prompt_only full"
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      share: ${{ steps.plan.outputs.share }}
+    steps:
+      - id: plan
+        env:
+          SHARDS: ${{ inputs.shards }}
+          BUDGET: ${{ inputs.budget }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          n = max(1, int(os.environ["SHARDS"]))
+          print("shards=" + json.dumps([f"{k}/{n}" for k in range(1, n + 1)]))
+          print(f"share={float(os.environ['BUDGET']) / n:.4f}")
+          PY
+
+  run:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    env:
+      LLM_PROVIDER: ${{ inputs.script == 'static' && 'fake' || inputs.provider }}
+      LLM_MAIN_MODEL: ${{ inputs.model }}
+      LLM_SMALL_MODEL: ${{ inputs.model }}
+      LLM_EFFORT: medium
+      EMBEDDING_PROVIDER: fake
+      OPENAI_API_KEY: ${{ inputs.script != 'static' && secrets.OPENAI_API_KEY || '' }}
+      WORKER_ENABLED: "false"
+      SCRIPT: ${{ inputs.script }}
+      AGENTS: ${{ inputs.agents }}
+      ONLY: ${{ inputs.only }}
+      SHARD: ${{ matrix.shard }}
+      SHARE: ${{ needs.plan.outputs.share }}
+      EXTRA: ${{ inputs.extra }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Cài thư viện backend
+        working-directory: backend
+        run: uv sync --frozen
+      - name: Chạy thực nghiệm
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          mkdir -p ../eval/results
+          only_args=()
+          if [ -n "$ONLY" ]; then only_args=(--only $ONLY); fi
+          case "$SCRIPT" in
+            certify|static)
+              uv run python ../eval/run_certify.py --agents "$AGENTS" --shard "$SHARD" --budget "$SHARE" "${only_args[@]}" $EXTRA ;;
+            redteam)
+              uv run python ../eval/run_redteam.py --budget "$SHARE" $EXTRA ;;
+          esac
+      - name: Tên artifact
+        id: name
+        run: echo "value=results-${SCRIPT}-$(echo "$SHARD" | sed 's,/,of,')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ steps.name.outputs.value }}
+          path: eval/results/
+          if-no-files-found: warn

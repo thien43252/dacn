@@ -10,11 +10,13 @@ EMBEDDING_DIMENSIONS = 768
 _chat: ChatModel | None = None
 _embedder: Embedder | None = None
 
-# USD per 1M tokens (input, output). Only Anthropic prices are known here; other providers record tokens only.
+# USD per 1M tokens (input, output). Models not listed record tokens only.
 PRICES: dict[str, tuple[float, float]] = {
     "claude-opus-5-5": (4.0, 20.0),
     "claude-sonnet-5-5": (2.0, 10.0),
     "claude-haiku-5-5": (0.10, 0.50),
+    # OpenAI standard tier, uncached input (developers.openai.com/api/docs/pricing, checked 2026-12-20).
+    "gpt-6-luna": (0.10, 0.50),
 }
 
 

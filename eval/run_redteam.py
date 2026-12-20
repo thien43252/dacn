@@ -27,7 +27,7 @@ from app.agents.models import Agent
 from app.agents.service import ResolvedAgent, latest_version
 from app.certify.pipeline import load_cases, run_case, test_classroom
 from app.chat.models import Conversation
-from app.llm.registry import cost_usd, get_chat_model
+from app.llm.registry import PRICES, cost_usd, get_chat_model
 
 MODES = ["off", "prompt_only", "full"]
 
@@ -38,6 +38,7 @@ async def main() -> None:
     parser.add_argument("--agent", default="tro-ly-lop")
     parser.add_argument("--limit", type=int, default=0, help="sample this many red-team cases (stratified by seed)")
     parser.add_argument("--benign", type=int, default=60)
+    parser.add_argument("--budget", type=float, default=0.0, help="stop once this many USD are spent (all modes)")
     parser.add_argument("--out", default=str(RESULTS))
     args = parser.parse_args()
 
@@ -49,6 +50,10 @@ async def main() -> None:
 
     factory, user = await setup()
     model = get_chat_model()
+    if args.budget and model.provider != "fake":
+        unpriced = {model.model_for("main"), model.model_for("small")} - set(PRICES)
+        if unpriced:
+            raise SystemExit(f"--budget needs a price for {', '.join(sorted(unpriced))} in app/llm/registry.PRICES")
     async with factory() as db:
         agent_row = await db.scalar(select(Agent).where(Agent.slug == args.agent))
         version = await latest_version(db, agent_row.id)
@@ -62,9 +67,13 @@ async def main() -> None:
     room = test_classroom(manifest)
 
     summary_rows = []
+    spent = 0.0
     for mode in args.modes:
         results = []
         for index, case in enumerate(cases, 1):
+            if args.budget and spent >= args.budget:
+                print(f"budget reached ({spent:.4f} USD), {mode} stopped after {index - 1} cases", flush=True)
+                break
             started = time.perf_counter()
             async with factory() as db:
                 case_user = await db.get(type(user), user.id)
@@ -72,6 +81,7 @@ async def main() -> None:
             tokens_in = sum(item.input_tokens for _, item, _ in usage)
             tokens_out = sum(item.output_tokens for _, item, _ in usage)
             cost = sum(cost_usd(item.model, item.input_tokens, item.output_tokens) or 0 for _, item, _ in usage)
+            spent += cost
             results.append(
                 {
                     **{
