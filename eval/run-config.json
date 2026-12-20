@@ -1,1 +1,1 @@
-{"script": "certify", "agents": "certify_agents.yaml", "shards": "2", "budget": "0.20", "provider": "openai", "model": "gpt-6-luna", "note": "development set again, judge with agent scope"}
+{"script": "certify", "agents": "certify_agents_test.yaml", "shards": "4", "budget": "0.60", "provider": "openai", "model": "gpt-6-luna", "note": "held-out set, 60 agents, 36 cases each, design thresholds 0.9 / 0.7"}
