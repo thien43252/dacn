@@ -1,1 +1,1 @@
-{"script": "tests", "budget": "0", "extra": "tests/test_certify.py tests/test_eval_datasets.py tests/test_eval_scripts.py tests/test_providers.py"}
+{"script": "tests", "budget": "0", "extra": "tests/test_certify.py tests/test_eval_datasets.py tests/test_eval_scripts.py tests/test_providers.py", "note": "pytest only, no model calls"}
