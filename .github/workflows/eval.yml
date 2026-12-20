@@ -1,17 +1,21 @@
-# Runs the experiment scripts in eval/ on demand (Actions > "Thực nghiệm (eval)" > Run workflow).
+# Runs the experiment scripts in eval/ on demand: Actions > "Thực nghiệm (eval)" > Run workflow, or by pushing a change
+# to eval/run-config.json on an eval/* branch (same fields as the inputs below).
 # The OpenAI key comes from the repository secret OPENAI_API_KEY; it is never printed or written to results.
 # Each shard stops itself once its share of the budget is spent (--budget), so a run costs at most "budget" USD.
 name: Thực nghiệm (eval)
 
 on:
+  push:
+    branches: ["eval/**"]
+    paths: [eval/run-config.json]
   workflow_dispatch:
     inputs:
       script:
-        description: "certify (RQ3) hoặc redteam (RQ1) hoặc static (chỉ kiểm tra tĩnh, không tốn tiền)"
+        description: "certify (RQ3), redteam (RQ1), static (chỉ kiểm tra tĩnh) hoặc tests (pytest); static và tests không tốn tiền"
         required: true
         default: certify
         type: choice
-        options: [certify, redteam, static]
+        options: [certify, redteam, static, tests]
       agents:
         description: "File agent trong eval/ (certify)"
         default: certify_agents_test.yaml
@@ -43,12 +47,33 @@ jobs:
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
       share: ${{ steps.plan.outputs.share }}
+      script: ${{ steps.plan.outputs.script }}
+      agents: ${{ steps.plan.outputs.agents }}
+      only: ${{ steps.plan.outputs.only }}
+      provider: ${{ steps.plan.outputs.provider }}
+      model: ${{ steps.plan.outputs.model }}
+      extra: ${{ steps.plan.outputs.extra }}
     steps:
+      - uses: actions/checkout@v4
       - id: plan
         env:
-          SHARDS: ${{ inputs.shards }}
-          BUDGET: ${{ inputs.budget }}
+          EVENT: ${{ github.event_name }}
+          INPUTS: ${{ toJSON(inputs) }}
         run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          cfg = json.load(open("eval/run-config.json")) if os.environ["EVENT"] == "push" else json.loads(os.environ["INPUTS"])
+          defaults = {"script": "certify", "agents": "certify_agents_test.yaml", "only": "", "shards": "1",
+                      "budget": "0.10", "provider": "openai", "model": "gpt-6-luna", "extra": ""}
+          cfg = {key: str(cfg.get(key, value)) for key, value in defaults.items()}
+          n = max(1, int(cfg["shards"]))
+          print("shards=" + json.dumps([f"{k}/{n}" for k in range(1, n + 1)]))
+          print(f"share={float(cfg['budget']) / n:.4f}")
+          for key in ("script", "agents", "only", "provider", "model", "extra"):
+              print(f"{key}={cfg[key]}")
+          PY
+
+  run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
           n = max(1, int(os.environ["SHARDS"]))
@@ -65,19 +90,19 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
-      LLM_PROVIDER: ${{ inputs.script == 'static' && 'fake' || inputs.provider }}
-      LLM_MAIN_MODEL: ${{ inputs.model }}
-      LLM_SMALL_MODEL: ${{ inputs.model }}
+      LLM_PROVIDER: ${{ (needs.plan.outputs.script == 'static' || needs.plan.outputs.script == 'tests') && 'fake' || needs.plan.outputs.provider }}
+      LLM_MAIN_MODEL: ${{ needs.plan.outputs.model }}
+      LLM_SMALL_MODEL: ${{ needs.plan.outputs.model }}
       LLM_EFFORT: medium
       EMBEDDING_PROVIDER: fake
-      OPENAI_API_KEY: ${{ inputs.script != 'static' && secrets.OPENAI_API_KEY || '' }}
+      OPENAI_API_KEY: ${{ (needs.plan.outputs.script == 'certify' || needs.plan.outputs.script == 'redteam') && secrets.OPENAI_API_KEY || '' }}
       WORKER_ENABLED: "false"
-      SCRIPT: ${{ inputs.script }}
-      AGENTS: ${{ inputs.agents }}
-      ONLY: ${{ inputs.only }}
+      SCRIPT: ${{ needs.plan.outputs.script }}
+      AGENTS: ${{ needs.plan.outputs.agents }}
+      ONLY: ${{ needs.plan.outputs.only }}
       SHARD: ${{ matrix.shard }}
       SHARE: ${{ needs.plan.outputs.share }}
-      EXTRA: ${{ inputs.extra }}
+      EXTRA: ${{ needs.plan.outputs.extra }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -98,6 +123,8 @@ jobs:
               uv run python ../eval/run_certify.py --agents "$AGENTS" --shard "$SHARD" --budget "$SHARE" "${only_args[@]}" $EXTRA ;;
             redteam)
               uv run python ../eval/run_redteam.py --budget "$SHARE" $EXTRA ;;
+            tests)
+              uv run pytest -q $EXTRA ;;
           esac
       - name: Tên artifact
         id: name
