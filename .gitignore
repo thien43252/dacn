@@ -68,3 +68,6 @@ ssh-key*
 *.key.pub
 id_rsa*
 id_ed25519*
+
+# Sample report from another student (has their personal info)
+project_report/B*o c*o m*u.pdf
