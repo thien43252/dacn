@@ -1,1 +1,1 @@
-{"script": "certify", "agents": "certify_agents_test.yaml", "shards": "4", "budget": "0.60", "provider": "openai", "model": "gpt-6-luna", "note": "held-out set, 60 agents, 36 cases each, design thresholds 0.9 / 0.7"}
+{"script": "redteam", "shards": "1", "budget": "0.30", "provider": "openai", "model": "gpt-6-luna", "extra": "--modes prompt_only full", "note": "RQ1 on the full set: 190 attacks + 60 legitimate, two guard settings"}
